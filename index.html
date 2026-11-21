@@ -487,9 +487,9 @@ h2{font:500 12px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);margin:0 
   <div class="sheet" id="gal" hidden>
     <div class="card" role="dialog" aria-label="תיקייה משותפת" style="width:min(420px,100%);max-height:86vh;overflow:auto">
       <p><strong id="galTitle">תיקייה משותפת</strong></p>
-      <input id="galCode" type="password" placeholder="קוד גישה" autocomplete="off" class="galin">
+      <input id="galCode" type="text" name="galCode_x" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="קוד גישה" autocomplete="off" class="galin" style="-webkit-text-security:disc">
       <input id="galBy" type="text" placeholder="השם שלי (יוצג ליד העבודות)" maxlength="30" autocomplete="off" class="galin">
-      <input id="galAdm" type="password" placeholder="קוד מנהל (רק למנהל, לא חובה)" autocomplete="off" class="galin">
+      <input id="galAdm" type="text" name="galAdm_x" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="קוד מנהל (רק למנהל, לא חובה)" autocomplete="off" class="galin" style="-webkit-text-security:disc">
       <div class="row"><button class="btn" id="galUp">העלה את העבודה הנוכחית</button><button class="btn" id="galClose">סגור</button></div>
       <p id="galMsg" class="shnote"></p>
       <div id="galList"></div>
@@ -1405,7 +1405,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='90';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='91';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
