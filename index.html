@@ -324,6 +324,8 @@ h2{font:500 12px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);margin:0 
       <label>גובה<input type="range" id="tfSy" min="10" max="300" value="100"><output id="tfSyOut">100%</output></label>
       <label>הטיה אופקית<input type="range" id="tfRy" min="-70" max="70" value="0"><output id="tfRyOut">0°</output></label>
       <label>הטיה אנכית<input type="range" id="tfRx" min="-70" max="70" value="0"><output id="tfRxOut">0°</output></label>
+      <label>מיקום X<input type="range" id="tfTx" min="-1000" max="1000" value="0"><output id="tfTxOut">0</output></label>
+      <label>מיקום Y<input type="range" id="tfTy" min="-1000" max="1000" value="0"><output id="tfTyOut">0</output></label>
     </div>
     <div class="tfb"><span class="shnote" style="margin:0">גררו על הציור כדי להזיז.</span>
       <button class="btn" id="tfFh">הפוך ↔</button><button class="btn" id="tfFv">הפוך ↕</button><button class="btn" id="tfReset">איפוס</button><button class="btn" id="tfNo">בטל</button><button class="btn" id="tfOk">החל</button></div>
@@ -1277,7 +1279,7 @@ let holdT=0;
 stage.addEventListener('pointermove',e=>{
   if(act&&act.h0&&e.pointerId===act.id&&Math.hypot(e.clientX-act.h0[0],e.clientY-act.h0[1])>10){clearTimeout(holdT);act.h0=null;}
   if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(act&&act.tf&&e.pointerId===act.id&&!gest){const [px,py]=pos(e);tfP.tx+=(px-act.px)*DPR;tfP.ty+=(py-act.py)*DPR;act.px=px;act.py=py;tfRender();return;}
+  if(act&&act.tf&&e.pointerId===act.id&&!gest){const [px,py]=pos(e);tfP.tx+=(px-act.px)*DPR;tfP.ty+=(py-act.py)*DPR;act.px=px;act.py=py;for(const i of ['tfTx','tfTy']){const k=TFD[i][0];$('#'+i).value=tfP[k];$('#'+i+'Out').textContent=Math.round(tfP[k]);}tfRender();return;}
   if(gest){
     if(!touches.has(e.pointerId)||touches.size<2)return;
     const [a,b]=[...touches.values()],r=srect();
@@ -1403,7 +1405,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='89';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='90';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -1780,14 +1782,14 @@ function tfRender(final){
   };
   if(final){cancelAnimationFrame(tfRaf);go();}else if(!tfRaf)tfRaf=requestAnimationFrame(go);
 }
-const TFD={tfSc:['sc','%'],tfRot:['rot','°'],tfSx:['sx','%'],tfSy:['sy','%'],tfRx:['rx','°'],tfRy:['ry','°']};
-function tfSync(){for(const id in TFD){$('#'+id).value=tfP[TFD[id][0]];$('#'+id+'Out').textContent=Math.round(tfP[TFD[id][0]])+TFD[id][1];}}
+const TFD={tfSc:['sc','%'],tfRot:['rot','°'],tfSx:['sx','%'],tfSy:['sy','%'],tfRx:['rx','°'],tfRy:['ry','°'],tfTx:['tx',''],tfTy:['ty','']};
+function tfSync(){if(main){$('#tfTx').min=-2*main.width;$('#tfTx').max=2*main.width;$('#tfTy').min=-2*main.height;$('#tfTy').max=2*main.height;}for(const id in TFD){$('#'+id).value=tfP[TFD[id][0]];$('#'+id+'Out').textContent=Math.round(tfP[TFD[id][0]])+TFD[id][1];}}
 for(const id in TFD){
   const el=$('#'+id);el.addEventListener('input',()=>{if(!tfP)return;
     if(id==='tfRot'){let r=+el.value;for(const a of [0,90,180,270,360])if(Math.abs(r-a)<=3){r=a;break;}el.value=r;} // slider sticks briefly at the right angles
     tfP[TFD[id][0]]=+el.value;$('#'+id+'Out').textContent=Math.round(+el.value)+TFD[id][1];tfRender();});
   el.addEventListener('change',()=>tfRender(true));
-  editNum($('#'+id+'Out'),+el.min,+el.max,()=>el.value,v=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));tfRender(true);});
+  editNum($('#'+id+'Out'),-1e6,1e6,()=>el.value,v=>{el.value=clamp(v,+el.min,+el.max);el.dispatchEvent(new Event('input',{bubbles:true}));tfRender(true);});
 }
 const tfDef=()=>({sc:100,sx:100,sy:100,rot:0,rx:0,ry:0,tx:0,ty:0,fx:1,fy:1});
 function selBounds(){
@@ -1895,7 +1897,7 @@ const HELP=[
  {t:'לבחור אזור (בחירה)',k:['בחיר','לבחור','בוחר','סמן','סימון','מסמן','לאסו','מלבן','בחר'],a:['פתחו את התפריט ← "אפקטים וכלים".','בחרו אחד מכלי הבחירה: מלבן, חופשית, קווים, צבע או מברשת.','גררו על הציור כדי לסמן. הכפתור בסרגל שמופיע בתחתית ("חדש" / "הוסף" / "הפחת") קובע אם הבחירה מחליפה, מרחיבה או מקטינה את הקיימת.','"בחר הכול" מסמן את כל הדף, ו"הפוך" הופך את האזור המסומן.']},
  {t:'בחירה בצבע',k:['בחירה בצבע','לפי צבע','צבע מסוים','אותו צבע'],a:['בחרו בכלי "בחירה: צבע" ב"אפקטים וכלים".','הקישו על הצבע שרוצים לסמן. כל הפיקסלים הדומים לו יסומנו.','רמת הדמיון נקבעת בסליידר "סבילות".']},
  {t:'לצייר בחירה כמו במברשת',k:['מברשת בחיר','לצייר בחיר','בחירה במברשת','להרחיב בחיר','להקטין בחיר'],a:['בחרו בכלי "בחירה: מברשת" ב"אפקטים וכלים".','מה שמציירים הופך לבחירה. אפשר להמשיך לצייר כדי להרחיב אותה.','סליידר הגודל קובע את עובי המברשת וסליידר הרכות מרכך את הקצוות.','כדי להקטין את הבחירה, לחצו על הכפתור בסרגל עד שכתוב "הפחת" וציירו.']},
- {t:'להזיז, להגדיל, לסובב או להטות בחירה',k:['סובב','מסוב','מזיז','מגדיל','מקטין','מטים','סיבוב','להזיז','הזז','להגדיל','להקטין','הגדל','הקטנ','להטות','הטיה','פרספקטיב','תלת','לשנות גודל','למתוח','להפוך'],a:['סמנו אזור בכלי בחירה כלשהו.','בסרגל הבחירה לחצו "הזז / שנה גודל".','גררו על הציור כדי להזיז. הסליידרים משנים גודל, רוחב, גובה וסיבוב. שתי ההטיות נותנות מראה של עומק.','"הפוך ↔" ו"הפוך ↕" הופכים כמו מראה. לסיום לחצו "החל", או "בטל" כדי לחזור.','הפעולה חלה על השכבה הפעילה, והיא לא עובדת בשכבה נעולה.']},
+ {t:'להזיז, להגדיל, לסובב או להטות בחירה',k:['סובב','מסוב','מזיז','מגדיל','מקטין','מטים','סיבוב','להזיז','הזז','להגדיל','להקטין','הגדל','הקטנ','להטות','הטיה','פרספקטיב','תלת','לשנות גודל','למתוח','להפוך'],a:['סמנו אזור בכלי בחירה כלשהו.','בסרגל הבחירה לחצו "הזז / שנה גודל".','גררו על הציור כדי להזיז, או השתמשו בסליידרים "מיקום X" ו"מיקום Y". לחיצה על המספר מאפשרת להקליד ערך מדויק (בפיקסלים של הדף). הסליידרים משנים גודל, רוחב, גובה וסיבוב. שתי ההטיות נותנות מראה של עומק.','"הפוך ↔" ו"הפוך ↕" הופכים כמו מראה. לסיום לחצו "החל", או "בטל" כדי לחזור.','הפעולה חלה על השכבה הפעילה, והיא לא עובדת בשכבה נעולה.']},
  {t:'גזור, העתק והדבק',k:['גוזר','מעתיק','מדביק','לגזור','גזור','גזיר','להעתיק','העתק','הדבק','להדביק','שכפל','לשכפל חלק'],a:['סמנו אזור ובסרגל הבחירה לחצו "גזור" או "העתק".','"הדבק" מדביק באותה שכבה ובאותו מקום. "הדבק בשכבה חדשה" מדביק באותו מקום בשכבה חדשה.','מה שהודבק הופך לבחירה. כדי להזיז אותו לחצו "הזז / שנה גודל".','ההעתקה נשמרת עד שסוגרים את האפליקציה.']},
  {t:'שכבות',k:['שכבה','שכבות','שכבת','layer'],a:['הכפתור עם סמל השכבות למעלה פותח את לוח השכבות.','שם את מוסיף שכבה חדשה, שכפול ומחיקה. החצים מזיזים שכבה למעלה או למטה.','העין מסתירה שכבה, והמנעול נועל אותה (שכבה נעולה לא ניתנת לציור או לשינוי שקיפות). הסליידר קובע שקיפות.','לחיצה ארוכה על שם שכבה משנה את שמה.']},
  {t:'לבטל פעולה',k:['לבטל','ביטול','חזרה','אופס','טעות','undo','redo','לחזור'],a:['החץ המעוקל בשורה העליונה מבטל את הפעולה האחרונה, והחץ שליד מחזיר אותה.']},
