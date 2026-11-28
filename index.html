@@ -712,17 +712,16 @@ class Stroke{
   smudgeDab(x,y,pr){
     const s=this.s,c=this.c,r=s.size*.5,m=r+4,bx=this.box;
     bx[0]=Math.min(bx[0],x-m);bx[1]=Math.min(bx[1],y-m);bx[2]=Math.max(bx[2],x+m);bx[3]=Math.max(bx[3],y+m);
-    if(!this.sm){const d=Math.max(4,Math.ceil(Math.min(r*2,240)*DPR));this.sm={d,A:mkc(d),B:mkc(d),U:mkc(d),M:mkc(d)};}
+    if(!this.sm){const d=Math.max(4,Math.ceil(Math.min(r*2,240)*DPR));this.sm={d,A:mkc(d),B:mkc(d),U:mkc(d),M:mkc(d),ok:false};}
     const sm=this.sm,d=sm.d,sx=Math.round(x*DPR-d/2),sy=Math.round(y*DPR-d/2);
     const u=sm.U.c;u.globalCompositeOperation='copy';u.drawImage(c.canvas,sx,sy,d,d,0,0,d,d);
-    if(!this.last){sm.A.c.globalCompositeOperation='copy';sm.A.c.drawImage(sm.U.cv,0,0);return;}
+    if(!sm.ok){sm.ok=true;sm.A.c.globalCompositeOperation='copy';sm.A.c.globalAlpha=1;sm.A.c.drawImage(sm.U.cv,0,0);return;} // first dab only picks up paint (this.last is already set by then, so it must not be used as the flag)
     const a=clamp(s.opacity*.6*(.5+.5*pr),.02,.95),keep=.8,mc=sm.M.c;
     mc.globalCompositeOperation='copy';mc.globalAlpha=1;mc.drawImage(sm.A.cv,0,0);
-    const gm=mc.createRadialGradient(d/2,d/2,0,d/2,d/2,d/2);gm.addColorStop(0,'rgba(0,0,0,1)');gm.addColorStop(.55,'rgba(0,0,0,.85)');gm.addColorStop(1,'rgba(0,0,0,0)');
-    mc.globalCompositeOperation='destination-in';mc.fillStyle=gm;mc.fillRect(0,0,d,d);
+    const ff=clamp((s.fade||0)/100,0,.95);
+    mc.globalCompositeOperation='destination-in';mc.fillStyle=softG(mc,d,ff);mc.fillRect(0,0,d,d);
     c.save();c.setTransform(1,0,0,1,sx,sy);
-    const g2=c.createRadialGradient(d/2,d/2,0,d/2,d/2,d/2);g2.addColorStop(0,'rgba(0,0,0,1)');g2.addColorStop(.55,'rgba(0,0,0,.85)');g2.addColorStop(1,'rgba(0,0,0,0)');
-    c.globalCompositeOperation='destination-out';c.globalAlpha=a;c.fillStyle=g2;c.fillRect(0,0,d,d);
+    c.globalCompositeOperation='destination-out';c.globalAlpha=a;c.fillStyle=softG(c,d,ff);c.fillRect(0,0,d,d);
     c.globalCompositeOperation='lighter';c.globalAlpha=a;c.drawImage(sm.M.cv,0,0);
     c.restore();
     const cb=sm.B.c;cb.globalCompositeOperation='copy';cb.globalAlpha=keep;cb.drawImage(sm.A.cv,0,0);
@@ -752,7 +751,7 @@ class Stroke{
       }
       S.c.putImageData(ud,0,0);a=clamp(s.opacity*(.25+.35*pr),.03,.9);
     }else a=clamp(s.opacity*(.3+.5*pr),.03,.95);
-    softBlend(c,S,sx,sy,a);
+    softBlend(c,S,sx,sy,a,clamp((s.fade||0)/100,0,.95));
   }
   cloneDab(x,y,pr){
     const s=this.s,c=this.c,d=Math.max(8,Math.ceil(Math.min(s.size,240)*DPR)),sx=Math.round(x*DPR-d/2),sy=Math.round(y*DPR-d/2),o=s.off||[0,0];
@@ -1015,7 +1014,7 @@ function blurInto(ctx,src,sg){
   c.drawImage(src,0,0,1,1,0,0,M,M);c.drawImage(src,w-1,0,1,1,M+w,0,M,M);c.drawImage(src,0,h-1,1,1,0,M+h,M,M);c.drawImage(src,w-1,h-1,1,1,M+w,M+h,M,M);
   ctx.filter=`blur(${sg}px)`;ctx.drawImage(t,-M,-M);ctx.filter='none';
 }
-function fadeOk(b){return !!(b.fd||(b.layered&&!b.soften)||b.adv||b.shape||b.sel==='brush');}
+function fadeOk(b){return !!(b.fd||b.smudge||b.fx||(b.layered&&!b.soften)||b.adv||b.shape||b.sel==='brush');}
 function fadePx(b){return fadeOk(b)&&(b.layered||b.shape)?st.fade/100*st.size*.35*(b.mul||1):0;}
 function selectBrush(b){
   if(b.sel==='brush'&&selMode==='new')selMode='add';
@@ -1405,7 +1404,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='91';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='92';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
