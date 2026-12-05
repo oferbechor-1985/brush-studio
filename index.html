@@ -279,6 +279,7 @@ h2{font:500 12px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);margin:0 
       <button class="btn" id="lDown" aria-label="הזז שכבה למטה">▼</button>
       <button class="btn" id="lRen">שם</button>
       <button class="btn" id="lClr">נקה שכבה</button>
+      <button class="btn" id="lWhite" title="הופך לבן לשקוף בשכבה, עם שליטה ברמה">לבן לשקוף</button>
       <button class="btn" id="lDel">מחק</button>
       <button class="btn" id="lMulti" aria-pressed="false" title="סימון כמה שכבות כדי להזיז ולשנות גודל יחד">בחירה מרובה</button>
       <button class="btn" id="lMove" hidden title="הזזה, הגדלה וסיבוב של השכבות שסומנו יחד">הזז / שנה גודל</button>
@@ -316,6 +317,11 @@ h2{font:500 12px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);margin:0 
     <button class="btn" id="sClr">בטל בחירה</button>
   </div>
 
+  <div class="pill tfp" id="wtp" hidden role="group" aria-label="הפיכת לבן לשקוף">
+    <div class="tfg"><label>רמת הסרה<input type="range" id="wtS" min="0" max="100" value="0"><output id="wtSOut">0</output></label></div>
+    <div class="tfb"><span class="shnote" style="margin:0">0: רק לבן מלא. 100: הכול, גם שחור. צבעים בהירים נעלמים לפני צבעים חזקים.</span>
+      <button class="btn" id="wtNo">בטל</button><button class="btn" id="wtOk">החל</button></div>
+  </div>
   <div class="pill tfp" id="tfp" hidden role="group" aria-label="שינוי גודל וסיבוב של הבחירה">
     <div class="tfg">
       <label>גודל<input type="range" id="tfSc" min="10" max="400" value="100"><output id="tfScOut">100%</output></label>
@@ -550,7 +556,7 @@ h2{font:500 12px/1 var(--f-ui);letter-spacing:.06em;color:var(--muted);margin:0 
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s);
-let tfOn=false,tfLayer=null;
+let tfOn=false,tfLayer=null,wtOn=false,wtOrig=null,wtLayer=null;
 const R=Math.random, TAU=Math.PI*2;
 const DPR=Math.min(2,window.devicePixelRatio||1);
 const PALM=44; // css px; contacts wider than this are treated as a palm
@@ -828,7 +834,7 @@ function newLayer(cv){cv=cv||document.createElement('canvas');return {id:++layer
 function sizeLayer(L,pw,ph,nw,nh){L.cv.width=pw;L.cv.height=ph;L.cv.style.width=nw+'px';L.cv.style.height=nh+'px';L.ctx.setTransform(DPR,0,0,DPR,0,0);}
 function styleLayer(L){L.cv.style.display=L.visible?'':'none';L.cv.style.opacity=L.opacity<1?String(L.opacity):'';}
 function relayer(){const anchor=$('#ish');for(const L of layers)world.insertBefore(L.cv,anchor);world.insertBefore($('#selv'),anchor);world.insertBefore(live,active.cv.nextSibling);}
-function setActive(L){if(tfOn&&L!==tfLayer)tfCancel();active=L;main=L.cv;mctx=L.ctx;sctx.clearRect(0,0,shadow.width,shadow.height);sctx.drawImage(L.cv,0,0);relayer();renderLayersUI();}
+function setActive(L){if(tfOn&&L!==tfLayer)tfCancel();if(wtOn&&L!==wtLayer)wtCancel();active=L;main=L.cv;mctx=L.ctx;sctx.clearRect(0,0,shadow.width,shadow.height);sctx.drawImage(L.cv,0,0);relayer();renderLayersUI();}
 {const L0=newLayer($('#main'));layers.push(L0);active=L0;main=L0.cv;mctx=L0.ctx;}
 function copyCv(cv){const t=document.createElement('canvas');t.width=cv.width;t.height=cv.height;t.getContext('2d').drawImage(cv,0,0);return t;}
 function fit(){
@@ -1129,8 +1135,8 @@ let dirty=false;try{dirty=localStorage.getItem('dirty')==='1';}catch(_){}
 let projCache=null,projWarm=0;
 function setDirty(v){if(v)projCache=null;dirty=v;try{localStorage.setItem('dirty',v?'1':'0');}catch(_){}}
 function pushHist(e){setDirty(true);hist.length=hi;hist.push(e);if(hist.length>60)hist.shift();hi=hist.length;syncBtns();scheduleSave();}
-function undo(){if(tfOn){tfCancel();return;}if(hi<=0)return;exitFrame();let g;do{const e=hist[--hi];g=e.g;if(e.resize)unResize(e);else if(e.layerOp)layerUndo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.before,e.x,e.y);sctx.putImageData(e.before,e.x,e.y);}}while(g&&hi>0&&hist[hi-1].g===g);syncBtns();scheduleSave();}
-function redo(){if(tfOn)return;if(hi>=hist.length)return;exitFrame();let g;do{const e=hist[hi++];g=e.g;if(e.resize)doResize(e.l,e.t,e.r,e.b,false);else if(e.layerOp)layerRedo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.after,e.x,e.y);sctx.putImageData(e.after,e.x,e.y);}}while(g&&hi<hist.length&&hist[hi].g===g);syncBtns();scheduleSave();}
+function undo(){if(tfOn){tfCancel();return;}if(wtOn){wtCancel();return;}if(hi<=0)return;exitFrame();let g;do{const e=hist[--hi];g=e.g;if(e.resize)unResize(e);else if(e.layerOp)layerUndo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.before,e.x,e.y);sctx.putImageData(e.before,e.x,e.y);}}while(g&&hi>0&&hist[hi-1].g===g);syncBtns();scheduleSave();}
+function redo(){if(tfOn||wtOn)return;if(hi>=hist.length)return;exitFrame();let g;do{const e=hist[hi++];g=e.g;if(e.resize)doResize(e.l,e.t,e.r,e.b,false);else if(e.layerOp)layerRedo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.after,e.x,e.y);sctx.putImageData(e.after,e.x,e.y);}}while(g&&hi<hist.length&&hist[hi].g===g);syncBtns();scheduleSave();}
 undoBtn.addEventListener('click',undo);redoBtn.addEventListener('click',redo);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}});
 
@@ -1230,6 +1236,7 @@ stage.addEventListener('pointerleave',()=>{bring.hidden=true;});
 $('#size').addEventListener('input',()=>showRing(stage.clientWidth/2,stage.clientHeight/2,false));
 stage.addEventListener('pointerdown',e=>{if(ringOn())showRing(e.clientX,e.clientY,true);else bring.hidden=true;});
 stage.addEventListener('pointerdown',e=>{
+  if(wtOn)return;
   if(e.pointerType==='mouse'&&e.button!==0)return;
   lastInput=e.pointerType;
   const now=performance.now();
@@ -1404,7 +1411,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='92';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='93';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -1483,7 +1490,7 @@ function layerRedo(e){
 }
 function canAdd(){if(layers.length>=MAXL){layerMsg('אפשר עד '+MAXL+' שכבות.');return false;}if((layers.length+1)*main.width*main.height>MAXLPX){layerMsg('הדף גדול מדי בשביל עוד שכבה.');return false;}return true;}
 function setLayersPanel(o){
-  if(o&&framing)exitFrame();
+  if(o&&framing)exitFrame();if(o&&wtOn)wtCancel();
   lp.hidden=!o;$('#layersBtn').setAttribute('aria-expanded',o?'true':'false');
   if(o){setDrawer(false);setPanel(false);renderLayersUI();}
   updateCloneUI();
@@ -1539,6 +1546,25 @@ let lClrT=0;$('#lClr').addEventListener('click',()=>{
   if(!lClrT){b.textContent='לחצו שוב';b.classList.add('warn');lClrT=setTimeout(()=>{lClrT=0;b.textContent='נקה שכבה';b.classList.remove('warn');},2500);return;}
   clearTimeout(lClrT);lClrT=0;b.textContent='נקה שכבה';b.classList.remove('warn');mctx.clearRect(0,0,W,H);commitPatch([0,0,W,H]);
 });
+/* ---------- white -> transparent on the active layer (live preview, then one undo step) ---------- */
+const wtp=$('#wtp'),wtS=$('#wtS'),wtOut=$('#wtSOut');
+function wtRun(lv){ // whiteness = lowest of R,G,B: light tints vanish first, saturated colours last, black only at 100
+  const src=wtOrig,im=new ImageData(new Uint8ClampedArray(src.data),src.width,src.height),d=im.data,f=6,lo=255-lv*2.55-f;
+  for(let i=0;i<d.length;i+=4){const a=d[i+3];if(!a)continue;const w=Math.min(d[i],d[i+1],d[i+2]),t=(w-lo)/f;d[i+3]=t>=1?0:t<=0?a:Math.round(a*(1-t));}
+  wtLayer.ctx.putImageData(im,0,0);
+}
+function wtOpen(){
+  if(active.locked){layerMsg('השכבה נעולה.');return;}
+  if(tfOn)tfCancel();
+  wtLayer=active;wtOrig=active.ctx.getImageData(0,0,active.cv.width,active.cv.height);wtOn=true;
+  wtS.value=0;wtOut.textContent='0';wtp.hidden=false;setLayersPanel(false);wtRun(0);
+}
+function wtCancel(){if(!wtOn)return;wtLayer.ctx.putImageData(wtOrig,0,0);wtEnd();}
+function wtEnd(){wtOn=false;wtOrig=null;wtLayer=null;wtp.hidden=true;renderLayersUI();}
+wtS.addEventListener('input',()=>{wtOut.textContent=wtS.value;if(wtOn)wtRun(+wtS.value);});
+$('#wtNo').addEventListener('click',wtCancel);
+$('#wtOk').addEventListener('click',()=>{if(!wtOn)return;const lv=+wtS.value;if(!lv)wtRun(0);wtEnd();commitPatch([0,0,W,H]);});
+$('#lWhite').addEventListener('click',wtOpen);
 $('#layersBtn').addEventListener('click',()=>setLayersPanel(lp.hidden));
 $('#lClose').addEventListener('click',()=>setLayersPanel(false));
 $('#lAdd').addEventListener('click',()=>{
@@ -1908,6 +1934,7 @@ const HELP=[
  {t:'לשכפל אזור מהציור',k:['משכפל','שכפול','clone','סטמפ','לשכפל מה'],a:['בחרו בכלי "שכפול" ב"אפקטים וכלים".','הקישו על האזור שרוצים להעתיק ממנו, ואז צרו על המקום החדש.']},
  {t:'העבודות שלי (שמירה בתוך האפליקציה)',k:['העבודות שלי','איפה העבודה','לא מוצא','אבדה','נעלמה','שמרתי ולא','רשימת עבודות'],a:['בתפריט ← "דף" ← "העבודות שלי" יש רשימה של העבודות שנשמרו בתוך האפליקציה, עם תצוגה מקדימה.','"שמור את העבודה הנוכחית" שומר עם כל השכבות. "פתח" טוען, "מחק" מוחק.','העבודות נשארות במכשיר הזה בלבד. להעברה למכשיר אחר השתמשו ב"שמור עבודה" או "שתף עבודה".']},
  {t:'דגימת צבע מהציור בלחיצה ארוכה',k:['לדגום צבע','בחירת צבע מהציור','טפטפת','לחיצה ארוכה','להעתיק צבע'],a:['לחיצה ארוכה של שתי שניות על נקודה בציור, בלי להזיז את האצבע, הופכת את הצבע שמתחתיה לצבע הנוכחי.','הנקודה שצוירה בזמן הלחיצה מתבטלת. אפשר גם להשתמש במברשת "טפטפת".']},
+ {t:'לבן לשקוף בשכבה',k:['לבן לשקוף','רקע לבן','שקיפות','להסיר רקע','להעלים לבן','רקע שקוף'],a:['בחלון השכבות, "לבן לשקוף" הופך לבן בשכבה הפעילה לשקוף.','הסליידר קובע כמה להסיר: 0 מסיר רק לבן מלא, ובערכים גבוהים מסירים גם אפורים בהירים וצבעים בהירים, ובערך 100 הכול, גם שחור.','הכלי עובד גם על צבעים: צבע בהיר מאוד נעלם מוקדם, וצבע חזק רק בערכים גבוהים. "החל" שומר, ואפשר לבטל עם ביטול.']},
  {t:'יצירת דף צביעה',k:['דף צביעה','דפי צביעה','ליצור ציור','לצייר בשבילי','צביעה לילדים'],a:['בתפריט, בקטע "דף צביעה", כתבו מה לצייר ולחצו "צור". אחרי כמה שניות תופיע תצוגה מקדימה.','"הוסף לציור" יוצר שכבה לצביעה ומעליה שכבת קווים נעולה. "נסה שוב" יוצר גרסה אחרת.','בפעם הראשונה צריך למלא כתובת וקוד בקטע "חיבור לשרת".']},
  {t:'צבע שקוף (מחיקה בצורת מברשת)',k:['שקוף','צבע שקוף','שקיפות צבע','למחוק בצורת','מחק עם מברשת'],a:['בתפריט ← "צבע" לחצו "שקוף". מברשות שכבתיות (עט כדורי, דיו, טוש, מדגיש, קליגרפיה, שמן ועוד) ימחקו במקום לצבוע, בצורת המברשת.','בצורות, לחצו על הצבע של המילוי או של הקו ובחרו "שקוף": החלק הזה לא יצויר ולא ישנה שום שכבה.','מברשות כמו ספריי ויבשה עדיין לא תומכות בזה.']},
  {t:'שמירה ופתיחה של עבודה',k:['שומר','פותח','שמור','לשמור','שמירה','לפתוח','פתח','פתיחה','להמשיך','קובץ','ייצוא','לייצא','תמונה'],a:['"שמור עבודה" בתפריט ← "דף" שומר קובץ עם כל השכבות, כדי להמשיך מאותה נקודה. "פתח עבודה" טוען אותו.','"שמור" (ליד "רקע") שומר את הציור כתמונה רגילה.','"שתף עבודה" שולח את הקובץ לאפליקציה אחרת, למשל וואטסאפ.']},
