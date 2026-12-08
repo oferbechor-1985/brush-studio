@@ -478,6 +478,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
         <button class="btn" id="save" title="שמירה כתמונה"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>שמור</button>
         <button class="btn" id="psize" title="שינוי גודל הדף במסגרת צהובה"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><path d="M3 9V3h6M21 15v6h-6"/></svg>גודל הדף</button>
         <button class="btn" id="imgBtn" title="הוספת תמונה מהגלריה"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 16V9M9 12l3-3 3 3"/></svg>תמונה</button>
+        <button class="btn" id="camBtn" title="צילום תמונה עם המצלמה ושמירה בתיקיית העבודות"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>צלם</button>
         <button class="btn" id="frameBtn" aria-pressed="true" title="הצגה והסתרה של המסגרת סביב הדף">מסגרת</button>
         <button class="btn" id="mmBtn" aria-pressed="true" title="הצגה והסתרה של מפת הניווט">מפת ניווט</button>
         <button class="btn" id="wkOpen" title="עבודות שנשמרו בתוך האפליקציה במכשיר הזה">העבודות שלי</button>
@@ -553,6 +554,12 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <div class="row"><button class="btn" id="wkSave">שמור את העבודה הנוכחית</button><button class="btn" id="wkClose">סגור</button></div>
       <p id="wkMsg" class="shnote"></p>
       <div id="wkList"></div>
+      <p style="margin-top:14px"><strong>תמונות שהוספתי</strong></p>
+      <p class="shnote">תמונות שצולמו באפליקציה נשמרות כאן. אפשר להוסיף אותן לציור בכל עת.</p>
+      <div class="row"><button class="btn" id="camBtn2">צלם תמונה</button></div>
+      <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+      <p id="phMsg" class="shnote"></p>
+      <div id="phList"></div>
     </div>
   </div>
   <div class="sheet" id="gal" hidden>
@@ -752,7 +759,7 @@ const BR=[
  {id:'selpoly',name:'בחירה: קווים',size:1,pv:1,sel:'poly',noPv:true,dab(){}},
  {id:'selcolor',name:'בחירה: צבע',size:1,pv:1,sel:'color',noPv:true,dab(){}},
  {id:'selbrush',name:'בחירה: מברשת',size:30,pv:1,sel:'brush',noPv:true,dab(){}},
- {id:'eraser',name:'מחק',size:30,pv:10,sp:.1,erase:true,layered:true,mul:.4,
+ {id:'eraser',name:'מחק',size:14,pv:10,sp:.04,erase:true,layered:true,mul:1,
   dab(c,p){c.globalAlpha=p.base;c.fillStyle='#000';c.beginPath();c.arc(p.x,p.y,p.s*.5,0,TAU);c.fill();}}
 ];
 
@@ -1028,7 +1035,7 @@ $('#shF').addEventListener('click',()=>{shp.fill=!shp.fill;if(!shp.fill&&!shp.st
 /* the same colour picker as the main one (colour square + hue + hex), for any custom colour */
 function openColorPop(start,onChange){
   const ov=document.createElement('div');ov.className='sheet';ov.style.zIndex=30;
-  ov.innerHTML='<div class="card" role="dialog" aria-label="צבע מותאם אישית" style="width:min(340px,100%)"><div class="cp" dir="ltr" style="margin:0"><div class="sv"><div class="svt"></div></div><input class="hue" type="range" min="0" max="360" step="1" value="0" aria-label="גוון"><input class="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="קוד צבע"></div><div class="row" style="margin-top:10px;gap:8px"><button type="button" class="btn cpclr">שקוף</button><button type="button" class="btn cpclose">סגור</button></div></div>';
+  ov.innerHTML='<div class="card" role="dialog" aria-label="צבע מותאם אישית" style="width:min(340px,100%)"><div class="cp" dir="ltr" style="margin:0"><div class="sv"><div class="svt"></div></div><input class="hue" type="range" min="0" max="360" step="1" value="0" aria-label="גוון"><input class="hex" maxlength="7" spellcheck="false" autocomplete="off" aria-label="קוד צבע"></div><div class="row" style="margin-top:10px;gap:8px"><button type="button" class="btn cpmine">+ הוסף לצבעים שלי</button><button type="button" class="btn cpclr">שקוף</button><button type="button" class="btn cpclose">סגור</button></div></div>';
   document.body.appendChild(ov);
   const svE=ov.querySelector('.sv'),tE=ov.querySelector('.svt'),hE=ov.querySelector('.hue'),xE=ov.querySelector('.hex');
   let [h,sa,v]=rgb2hsv(hex2rgb(start));
@@ -1040,14 +1047,16 @@ function openColorPop(start,onChange){
   svE.addEventListener('pointermove',e=>{if(svE.hasPointerCapture&&svE.hasPointerCapture(e.pointerId))mv(e);});
   hE.addEventListener('input',()=>{h=+hE.value;push();});
   xE.addEventListener('input',()=>{const t=xE.value.trim().replace(/^#?/,'#').toLowerCase();if(/^#[0-9a-f]{6}$/.test(t)){[h,sa,v]=rgb2hsv(hex2rgb(t));draw();last=t;onChange(t);}});
-  if(myColors.length){
-    const wrap=document.createElement('div');wrap.style.cssText='margin-top:10px';
-    const lb=document.createElement('div');lb.textContent='הצבעים שלי';lb.style.cssText='font-size:12px;color:var(--muted);margin-bottom:6px';
-    const row=document.createElement('div');row.className='sw';
-    myColors.forEach(c=>{const b=document.createElement('button');b.type='button';b.style.background=c;b.setAttribute('aria-label',c);
-      b.addEventListener('click',()=>{[h,sa,v]=rgb2hsv(hex2rgb(c));draw();xE.value=c;last=c;onChange(c);});row.appendChild(b);});
-    wrap.append(lb,row);ov.querySelector('.cp').after(wrap);
-  }
+  const wrap=document.createElement('div');wrap.style.cssText='margin-top:10px';
+  const lb=document.createElement('div');lb.textContent='הצבעים שלי';lb.style.cssText='font-size:12px;color:var(--muted);margin-bottom:6px';
+  const row=document.createElement('div');row.className='sw';wrap.append(lb,row);ov.querySelector('.cp').after(wrap);
+  const mcDraw=()=>{row.textContent='';wrap.hidden=!myColors.length;myColors.forEach(c=>{const b=document.createElement('button');b.type='button';b.style.background=c;b.setAttribute('aria-label',c);
+    b.addEventListener('click',()=>{[h,sa,v]=rgb2hsv(hex2rgb(c));draw();xE.value=c;last=c;onChange(c);});row.appendChild(b);});};
+  mcDraw();
+  const addB=ov.querySelector('.cpmine');
+  addB.addEventListener('click',()=>{const x=(last&&last!=='clear')?last:hsv2hex(h,sa,v);
+    if(myColors.includes(x.toLowerCase())||COLORS.some(c=>c[0]===x.toLowerCase())){addB.textContent='הצבע כבר שמור';return;}
+    rememberColor(x);mcDraw();addB.textContent='נוסף ✓';setTimeout(()=>{addB.textContent='+ הוסף לצבעים שלי';},1500);});
   const close=()=>{ov.remove();};ov.querySelector('.cpclr').addEventListener('click',()=>{last='clear';onChange('clear');});ov.querySelector('.cpclose').addEventListener('click',close);ov.addEventListener('pointerdown',e=>{if(e.target===ov)close();});
   xE.value=start;draw();
 }
@@ -1477,7 +1486,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='94';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='95';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2001,6 +2010,7 @@ const HELP=[
  {t:'העבודות שלי (שמירה בתוך האפליקציה)',k:['העבודות שלי','איפה העבודה','לא מוצא','אבדה','נעלמה','שמרתי ולא','רשימת עבודות'],a:['בתפריט ← "דף" ← "העבודות שלי" יש רשימה של העבודות שנשמרו בתוך האפליקציה, עם תצוגה מקדימה.','"שמור את העבודה הנוכחית" שומר עם כל השכבות. "פתח" טוען, "מחק" מוחק.','העבודות נשארות במכשיר הזה בלבד. להעברה למכשיר אחר השתמשו ב"שמור עבודה" או "שתף עבודה".']},
  {t:'דגימת צבע מהציור בלחיצה ארוכה',k:['לדגום צבע','בחירת צבע מהציור','טפטפת','לחיצה ארוכה','להעתיק צבע'],a:['לחיצה ארוכה של שתי שניות על נקודה בציור, בלי להזיז את האצבע, הופכת את הצבע שמתחתיה לצבע הנוכחי.','הנקודה שצוירה בזמן הלחיצה מתבטלת. אפשר גם להשתמש במברשת "טפטפת".']},
  {t:'פריסה בסגנון ibisPaint',k:['סרגל תחתון','גודל ואטימות','סליידרים','פריסה','כפתורים למטה','ibisPaint'],a:['למעלה: ביטול, שחזור, התפריט המלא, בחירה, זכוכית מגדלת, צורות, סרגל ותמונת ייחוס (שני האחרונים עדיין בבנייה).','למטה: סליידרים של גודל ואטימות עם + ו־ ומספר שאפשר להקליד, ומתחתם מחק או מברשת, בחירת מברשת, תצוגת גודל, צבע, הסתרת הסליידרים, שכבות וחזרה לתפריט הדף.','אפשר לחזור לסרגל הישן: בתפריט המלא, בקטע "דף", לבטל את הסימון "פריסה בסגנון ibisPaint".']},
+ {t:'צילום תמונה',k:['מצלמה','צילום','תמונות שהוספתי','צלם'],a:['בתפריט, ליד "תמונה", יש כפתור "צלם" שפותח את המצלמה. התמונה נשמרת ב"העבודות שלי" תחת "תמונות שהוספתי".','משם לוחצים "הוסף לציור" כדי להכניס אותה לציור, או "מחק" כדי להסיר.']},
  {t:'לבן לשקוף בשכבה',k:['לבן לשקוף','רקע לבן','שקיפות','להסיר רקע','להעלים לבן','רקע שקוף'],a:['בחלון השכבות, "לבן לשקוף" הופך לבן בשכבה הפעילה לשקוף.','הסליידר קובע כמה להסיר: 0 מסיר רק לבן מלא, ובערכים גבוהים מסירים גם אפורים בהירים וצבעים בהירים, ובערך 100 הכול, גם שחור.','הכלי עובד גם על צבעים: צבע בהיר מאוד נעלם מוקדם, וצבע חזק רק בערכים גבוהים. "החל" שומר, ואפשר לבטל עם ביטול.']},
  {t:'יצירת דף צביעה',k:['דף צביעה','דפי צביעה','ליצור ציור','לצייר בשבילי','צביעה לילדים'],a:['בתפריט, בקטע "דף צביעה", כתבו מה לצייר ולחצו "צור". אחרי כמה שניות תופיע תצוגה מקדימה.','"הוסף לציור" יוצר שכבה לצביעה ומעליה שכבת קווים נעולה. "נסה שוב" יוצר גרסה אחרת.','בפעם הראשונה צריך למלא כתובת וקוד בקטע "חיבור לשרת".']},
  {t:'צבע שקוף (מחיקה בצורת מברשת)',k:['שקוף','צבע שקוף','שקיפות צבע','למחוק בצורת','מחק עם מברשת'],a:['בתפריט ← "צבע" לחצו "שקוף". מברשות שכבתיות (עט כדורי, דיו, טוש, מדגיש, קליגרפיה, שמן ועוד) ימחקו במקום לצבוע, בצורת המברשת.','בצורות, לחצו על הצבע של המילוי או של הקו ובחרו "שקוף": החלק הזה לא יצויר ולא ישנה שום שכבה.','מברשות כמו ספריי ויבשה עדיין לא תומכות בזה.']},
@@ -2469,10 +2479,48 @@ async function wkRefresh(){
     row.append(im,info,open,del);wkList.appendChild(row);
   }
 }
-$('#wkOpen').addEventListener('click',()=>{setDrawer(false);wk.hidden=false;wkRefresh();});
+$('#wkOpen').addEventListener('click',()=>{setDrawer(false);wk.hidden=false;wkRefresh();phRefresh();});
 $('#svdOk').addEventListener('click',()=>{$('#svd').hidden=true;});
-$('#svdOpen').addEventListener('click',()=>{$('#svd').hidden=true;wk.hidden=false;wkRefresh();});
+$('#svdOpen').addEventListener('click',()=>{$('#svd').hidden=true;wk.hidden=false;wkRefresh();phRefresh();});
 $('#wkClose').addEventListener('click',()=>{wk.hidden=true;});
+
+/* ---------- photos taken with the camera: saved inside the app (IndexedDB), listed under "תמונות שהוספתי", imported to the drawing on demand ---------- */
+const phList=$('#phList'),phMsg=$('#phMsg');
+async function photoCanvas(blob,max){
+  let bmp;try{bmp=await createImageBitmap(blob,{imageOrientation:'from-image'});}catch(_){bmp=await createImageBitmap(blob);}
+  const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(bmp.width*sc));cv.height=Math.max(1,Math.round(bmp.height*sc));
+  const c=cv.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(bmp,0,0,cv.width,cv.height);if(bmp.close)bmp.close();return cv;
+}
+const cvBlob=(cv,q)=>new Promise(r=>cv.toBlob(r,'image/jpeg',q));
+async function idbPhotoMetas(){const db=await idb();return new Promise((res,rej)=>{const out=[],q=db.transaction('kv').objectStore('kv').openCursor(IDBKeyRange.bound('pm:','pm:￿'));q.onsuccess=()=>{const c=q.result;if(c){out.push(c.value);c.continue();}else res(out);};q.onerror=()=>rej(q.error);});}
+async function phRefresh(){
+  phList.textContent='';let ms;try{ms=await idbPhotoMetas();}catch(_){phMsg.textContent='לא הצלחתי לקרוא את התמונות השמורות.';return;}
+  ms.sort((a,b)=>(b.at>a.at?1:-1));phMsg.textContent=ms.length?'':'עוד לא צולמו תמונות.';
+  for(const m of ms){
+    const row=document.createElement('div');row.className='galrow';
+    const im=document.createElement('img');im.src=m.thumb||'';im.alt='';im.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:6px;background:#fff;border:1px solid var(--line)';
+    const info=document.createElement('div');info.className='galinfo';const nm=document.createElement('strong');nm.textContent='תמונה '+fmtDate(m.at);const sub=document.createElement('span');sub.textContent=m.w+'×'+m.h+' · '+fmtSize(m.size);info.append(nm,sub);
+    const add=document.createElement('button');add.type='button';add.className='btn';add.textContent='הוסף לציור';
+    add.addEventListener('click',async()=>{let b;try{b=await idbGet('photo:'+m.id);}catch(_){}if(!b){phMsg.textContent='התמונה לא נמצאה.';return;}
+      try{const cv=await photoCanvas(b,4096);wk.hidden=true;setDrawer(false);enterFrame('image',cv);}catch(_){phMsg.textContent='לא הצלחתי לפתוח את התמונה.';}});
+    const del=document.createElement('button');del.type='button';del.className='btn';del.textContent='מחק';
+    del.addEventListener('click',async()=>{if(!confirm('למחוק את התמונה? אי אפשר לשחזר.'))return;try{await idbDel('pm:'+m.id);await idbDel('photo:'+m.id);}catch(_){phMsg.textContent='המחיקה נכשלה.';return;}row.remove();});
+    row.append(im,info,add,del);phList.appendChild(row);
+  }
+}
+$('#camBtn2').addEventListener('click',()=>$('#camIn').click());
+$('#camIn').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const cv=await photoCanvas(f,2560),blob=await cvBlob(cv,.9),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const t=document.createElement('canvas');const k=160/Math.max(cv.width,cv.height);t.width=Math.max(1,Math.round(cv.width*k));t.height=Math.max(1,Math.round(cv.height*k));t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
+    await idbSet('photo:'+id,blob);await idbSet('pm:'+id,{id,at:new Date().toISOString(),w:cv.width,h:cv.height,size:blob.size,thumb:t.toDataURL('image/jpeg',.7)});
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(_){}
+    wk.hidden=false;phRefresh();phMsg.textContent='התמונה נשמרה.';
+  }catch(_){wk.hidden=false;phMsg.textContent='השמירה לא הצליחה. ייתכן שנגמר המקום במכשיר.';}
+});
+$('#camBtn').addEventListener('click',()=>{setDrawer(false);$('#camIn').click();});
 /* stores the current drawing in the app under this name (same name = replaced); ask=true confirms before replacing */
 async function wkStore(name,ask){
   const ms=await idbMetas(),old=ms.find(m=>m.name===name);
