@@ -109,10 +109,11 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 .ibtop .btn[aria-pressed="true"],.ibbar .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .ibbot{position:fixed;z-index:10;bottom:0;inset-inline:0;background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 8px)}
 .ibrow{display:flex;align-items:center;gap:8px}
-.iblab{width:54px;display:flex;flex-direction:column;gap:1px;font-size:12px;color:var(--muted);line-height:1.1}
-.iblab output{font:500 16px var(--f-mono);color:var(--fg)}
-.ibrow input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--accent)}
-.ibpm{width:44px;padding:0;border-radius:50%;font:400 24px/1 var(--f-ui);flex:none}
+.iblab{width:88px;display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-size:12px;color:var(--muted);line-height:1}
+.iblab output{font:500 14px var(--f-mono);color:var(--fg);min-width:30px;text-align:end}
+.ibrow{height:32px}
+.ibrow input[type=range]{flex:1;min-width:0;min-height:30px;height:30px;margin:0;accent-color:var(--accent)}
+.ibpm{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;font:400 20px/1 var(--f-ui);flex:none}
 .ibbar{display:flex;align-items:stretch;justify-content:space-between;gap:4px;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
 .ibbar .btn{flex:1 1 0;min-width:0;max-width:78px;min-height:54px;padding:0 2px;border-radius:14px;flex-direction:column;gap:2px;font:400 11px var(--f-ui);color:var(--muted)}
 .ibbar .btn svg{color:var(--fg)}
@@ -292,6 +293,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
     <div id="ibCtl">
       <div class="ibrow"><div class="iblab"><span>גודל</span><output id="ibSizeOut">6</output></div><button class="btn ibpm" id="ibSizeDn" aria-label="הקטן גודל">−</button><input type="range" id="ibSize" min="0" max="1000" value="95" aria-label="גודל המברשת"><button class="btn ibpm" id="ibSizeUp" aria-label="הגדל גודל">+</button></div>
       <div class="ibrow"><div class="iblab"><span>אטימות</span><output id="ibOpOut">100</output></div><button class="btn ibpm" id="ibOpDn" aria-label="הפחת אטימות">−</button><input type="range" id="ibOp" min="5" max="100" value="100" aria-label="אטימות המברשת"><button class="btn ibpm" id="ibOpUp" aria-label="הגבר אטימות">+</button></div>
+      <div class="ibrow" id="ibFadeRow" hidden><div class="iblab"><span>רכות</span><output id="ibFadeOut">0</output></div><button class="btn ibpm" id="ibFadeDn" aria-label="הפחת רכות קצה">−</button><input type="range" id="ibFade" min="0" max="100" value="0" aria-label="רכות קצה"><button class="btn ibpm" id="ibFadeUp" aria-label="הגבר רכות קצה">+</button></div>
     </div>
     <div class="ibbar" role="toolbar" aria-label="כלי ציור">
       <button class="btn" id="ibEr" aria-pressed="false" aria-label="מחק או מברשת"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21l-4-4a2 2 0 010-3L13 4a2 2 0 013 0l5 5a2 2 0 010 3L12 21z"/><path d="M8 11l6 6"/></svg><span id="ibErT">מברשת</span></button>
@@ -1486,7 +1488,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='96';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='97';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2742,6 +2744,7 @@ function ibSync(){
   press($('#ibMenu'),drawerOpen);press($('#ibSel'),!!cur.sel);press($('#ibShape'),!!cur.shape);press($('#ibHand'),$('#hand').getAttribute('aria-pressed')==='true');
   const z=st.size,pos=posFromSize(z);
   if(!ibBusy){SZ.value=pos;OP.value=$('#opac').value;}
+  const fh=$('#fadeCtl').hidden;$('#ibFadeRow').hidden=fh;if(!fh){if(!ibBusy)$('#ibFade').value=$('#fade').value;$('#ibFadeOut').textContent=$('#fade').value;}
   $('#ibSizeOut').textContent=z;$('#ibOpOut').textContent=$('#opac').value;
   const d=Math.round(clamp(6+Math.sqrt(z)*1.6,6,40));const dot=$('#ibDot');dot.style.width=dot.style.height=d+'px';dot.style.opacity=(.3+.7*$('#opac').value/100).toFixed(2);
   $('#ibSw').style.background=st.clear?CHK:st.color;
@@ -2766,10 +2769,14 @@ $('#ibBack').addEventListener('click',()=>{setDrawer(true);const d=document.quer
 $('#ibDotB').addEventListener('click',()=>showRing(stage.clientWidth/2,stage.clientHeight/2,false));
 // sliders and +/- steps drive the same values as the drawer sliders
 const setSize=z=>{z=clamp(Math.round(z),1,SZMAX);st.size=cur.size=z;setSizeUI(z);ibSync();showRing(stage.clientWidth/2,stage.clientHeight/2,false);};
+const setFade=v=>{const e=$('#fade');e.value=clamp(Math.round(v),0,100);e.dispatchEvent(new Event('input',{bubbles:true}));ibSync();};
 const setOp=v=>{const e=$('#opac');e.value=clamp(Math.round(v),5,100);e.dispatchEvent(new Event('input',{bubbles:true}));ibSync();};
 SZ.addEventListener('input',()=>{ibBusy=1;clearTimeout(SZ._t);SZ._t=setTimeout(()=>{ibBusy=0;ibSync();},500);const z=sizeFromPos(+SZ.value);st.size=cur.size=z;setSizeUI(z);ibSync();showRing(stage.clientWidth/2,stage.clientHeight/2,false);});
 OP.addEventListener('input',()=>{ibBusy=1;clearTimeout(OP._t);OP._t=setTimeout(()=>{ibBusy=0;ibSync();},500);setOp(+OP.value);});
 $('#ibSizeDn').addEventListener('click',()=>setSize(st.size-1));$('#ibSizeUp').addEventListener('click',()=>setSize(st.size+1));
+$('#ibFade').addEventListener('input',()=>{ibBusy=1;clearTimeout($('#ibFade')._t);$('#ibFade')._t=setTimeout(()=>{ibBusy=0;ibSync();},500);setFade(+$('#ibFade').value);});
+$('#ibFadeDn').addEventListener('click',()=>setFade(+$('#fade').value-1));$('#ibFadeUp').addEventListener('click',()=>setFade(+$('#fade').value+1));
+editNum($('#ibFadeOut'),0,100,()=>$('#fade').value,v=>setFade(v));
 $('#ibOpDn').addEventListener('click',()=>setOp(+$('#opac').value-1));$('#ibOpUp').addEventListener('click',()=>setOp(+$('#opac').value+1));
 editNum($('#ibSizeOut'),1,SZMAX,()=>st.size,v=>setSize(v));
 editNum($('#ibOpOut'),5,100,()=>$('#opac').value,v=>setOp(v));
