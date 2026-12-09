@@ -1496,7 +1496,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='99';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='100';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2832,7 +2832,7 @@ function showFade(){
   const vzz=(typeof vz==='number'&&vz>0)?vz:1;const d0=Math.max(2,st.size*vzz*(b.mul||1)),cap=Math.min(innerWidth,innerHeight)*.9;
   const d=Math.min(d0,cap),k=d/d0; /* true on-screen size (only shrunk if larger than the screen) */
   const bl=fadePx(b)*vzz*k;
-  dot.style.width=dot.style.height=d+'px';dot.style.background=st.clear?'#888':st.color;dot.style.opacity=Math.max(.15,st.opacity/100);dot.style.filter=bl>.2?'blur('+bl+'px)':'';
+  dot.style.width=dot.style.height=d+'px';dot.style.background=st.clear?'#888':st.color;dot.style.opacity=1;dot.style.filter=bl>.2?'blur('+bl+'px)':'';
   const r=stage.getBoundingClientRect();pv.style.left=(r.left+r.width/2)+'px';pv.style.top=(r.top+r.height/2)+'px';
   pv.hidden=false;clearTimeout(tm);if(!held)tm=setTimeout(()=>{pv.hidden=true;},1100);
 }
