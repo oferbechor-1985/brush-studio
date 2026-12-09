@@ -633,7 +633,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s);
-let tfOn=false,tfLayer=null,wtOn=false,wtOrig=null,wtLayer=null,ibReady=false;
+let tfOn=false,tfLayer=null,wtOn=false,wtOrig=null,wtLayer=null,ibReady=false,brushPrev=()=>{};
 try{if(localStorage.getItem('ib')!=='0')document.body.classList.add('ib');}catch(_){document.body.classList.add('ib');}
 const R=Math.random, TAU=Math.PI*2;
 const DPR=Math.min(2,window.devicePixelRatio||1);
@@ -1311,6 +1311,7 @@ function startGesture(){
 /* brush outline: follows the pen while drawing/hovering, and shows at the centre while the size changes */
 const bring=$('#bring');let ringT=0;
 function ringOn(){return !hand&&!cur.sel&&!cur.pick&&!cur.fill&&!cur.shape;}
+function stageCtr(){const r=stage.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];}
 function showRing(x,y,hold){
   const d=Math.max(6,st.size*vz);bring.style.width=bring.style.height=d+'px';bring.style.left=x+'px';bring.style.top=y+'px';bring.hidden=false;
   clearTimeout(ringT);if(!hold)ringT=setTimeout(()=>{bring.hidden=true;},1400);
@@ -1318,7 +1319,7 @@ function showRing(x,y,hold){
 stage.addEventListener('pointermove',e=>{if(gest||touches.size>1){bring.hidden=true;return;}if(ringOn()&&!act)showRing(e.clientX,e.clientY,e.pointerType!=='touch'||false);else if(ringOn()&&act&&act.id===e.pointerId)showRing(e.clientX,e.clientY,true);},{passive:true});
 stage.addEventListener('pointerup',e=>{if(e.pointerType==='touch'){clearTimeout(ringT);ringT=setTimeout(()=>{bring.hidden=true;},350);}});
 stage.addEventListener('pointerleave',()=>{bring.hidden=true;});
-$('#size').addEventListener('input',()=>showRing(stage.clientWidth/2,stage.clientHeight/2,false));
+$('#size').addEventListener('input',()=>showRing(...stageCtr(),false));
 stage.addEventListener('pointerdown',e=>{if(ringOn())showRing(e.clientX,e.clientY,true);else bring.hidden=true;});
 stage.addEventListener('pointerdown',e=>{
   if(wtOn)return;
@@ -1496,7 +1497,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='100';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='101';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2774,12 +2775,12 @@ $('#ibLay').addEventListener('click',()=>$('#layersBtn').click());
 $('#ibZoom').addEventListener('click',()=>$('#viewBtn').click());
 $('#ibHide').addEventListener('click',()=>{const h=!CTL.hidden;CTL.hidden=h;press($('#ibHide'),h);});
 $('#ibBack').addEventListener('click',()=>{setDrawer(true);const d=document.querySelector('details[data-k="s4"]');if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:'start',behavior:'smooth'}),260);}});
-$('#ibDotB').addEventListener('click',()=>showRing(stage.clientWidth/2,stage.clientHeight/2,false));
+$('#ibDotB').addEventListener('click',()=>showRing(...stageCtr(),false));
 // sliders and +/- steps drive the same values as the drawer sliders
-const setSize=z=>{z=clamp(Math.round(z),1,SZMAX);st.size=cur.size=z;setSizeUI(z);ibSync();showRing(stage.clientWidth/2,stage.clientHeight/2,false);};
+const setSize=z=>{z=clamp(Math.round(z),1,SZMAX);st.size=cur.size=z;setSizeUI(z);ibSync();brushPrev();showRing(...stageCtr(),false);};
 const setFade=v=>{const e=$('#fade');e.value=clamp(Math.round(v),0,100);e.dispatchEvent(new Event('input',{bubbles:true}));ibSync();};
 const setOp=v=>{const e=$('#opac');e.value=clamp(Math.round(v),5,100);e.dispatchEvent(new Event('input',{bubbles:true}));ibSync();};
-SZ.addEventListener('input',()=>{ibBusy=1;clearTimeout(SZ._t);SZ._t=setTimeout(()=>{ibBusy=0;ibSync();},500);const z=sizeFromPos(+SZ.value);st.size=cur.size=z;setSizeUI(z);ibSync();showRing(stage.clientWidth/2,stage.clientHeight/2,false);});
+SZ.addEventListener('input',()=>{ibBusy=1;clearTimeout(SZ._t);SZ._t=setTimeout(()=>{ibBusy=0;ibSync();},500);const z=sizeFromPos(+SZ.value);st.size=cur.size=z;setSizeUI(z);ibSync();brushPrev();showRing(...stageCtr(),false);});
 OP.addEventListener('input',()=>{ibBusy=1;clearTimeout(OP._t);OP._t=setTimeout(()=>{ibBusy=0;ibSync();},500);setOp(+OP.value);});
 $('#ibSizeDn').addEventListener('click',()=>setSize(st.size-1));$('#ibSizeUp').addEventListener('click',()=>setSize(st.size+1));
 $('#ibFade').addEventListener('input',()=>{ibBusy=1;clearTimeout($('#ibFade')._t);$('#ibFade')._t=setTimeout(()=>{ibBusy=0;ibSync();},500);setFade(+$('#ibFade').value);});
@@ -2828,16 +2829,17 @@ const pv=document.createElement('div');pv.id='fadePrev';pv.hidden=true;pv.setAtt
 pv.innerHTML='<div class="fpPlate"><div class="fpDot"></div></div>';document.body.appendChild(pv);
 const dot=pv.querySelector('.fpDot');let held=0,tm=0;
 function showFade(){
-  const b=cur;if(!b||$('#fadeCtl').hidden)return;
+  const b=cur;if(!b)return;
   const vzz=(typeof vz==='number'&&vz>0)?vz:1;const d0=Math.max(2,st.size*vzz*(b.mul||1)),cap=Math.min(innerWidth,innerHeight)*.9;
   const d=Math.min(d0,cap),k=d/d0; /* true on-screen size (only shrunk if larger than the screen) */
   const bl=fadePx(b)*vzz*k;
-  dot.style.width=dot.style.height=d+'px';dot.style.background=st.clear?'#888':st.color;dot.style.opacity=1;dot.style.filter=bl>.2?'blur('+bl+'px)':'';
+  dot.style.width=dot.style.height=d+'px';dot.style.background=st.clear?'#888':st.color;dot.style.opacity=Math.max(.06,st.opacity);dot.style.filter=bl>.2?'blur('+bl+'px)':'';
   const r=stage.getBoundingClientRect();pv.style.left=(r.left+r.width/2)+'px';pv.style.top=(r.top+r.height/2)+'px';
   pv.hidden=false;clearTimeout(tm);if(!held)tm=setTimeout(()=>{pv.hidden=true;},1100);
 }
-$('#fade').addEventListener('input',showFade);
-['#fade','#ibFade'].forEach(q=>{const e=$(q);e.addEventListener('pointerdown',()=>{held=1;});
+brushPrev=showFade;
+['#fade','#size','#opac'].forEach(q=>$(q).addEventListener('input',showFade));
+['#fade','#size','#opac','#ibFade','#ibSize','#ibOp'].forEach(q=>{const e=$(q);e.addEventListener('pointerdown',()=>{held=1;showFade();});
   const up=()=>{if(!held)return;held=0;clearTimeout(tm);tm=setTimeout(()=>{pv.hidden=true;},600);};
   e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up);e.addEventListener('change',up);});
 }
