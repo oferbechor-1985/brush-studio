@@ -734,7 +734,7 @@ const BR=[
   dab(c,p){const g=Math.max(2,Math.round(p.s*.5));c.fillStyle=p.color;c.fillRect(Math.floor(p.x/g)*g,Math.floor(p.y/g)*g,g,g);}},
  {id:'halftone',name:'הלפטון',size:30,pv:16,sp:.12,layered:true,
   dab(c,p){const g=Math.max(4,p.s*.3),cx=(Math.floor(p.x/g)+.5)*g,cy=(Math.floor(p.y/g)+.5)*g;c.fillStyle=p.color;c.beginPath();c.arc(cx,cy,g*.5*(.25+.75*p.pr),0,TAU);c.fill();}},
- {id:'smudge',name:'מריחה',size:36,pv:20,sp:.06,smudge:true,noPv:true,dab(){}},
+ {id:'smudge',name:'מריחה',size:36,pv:20,sp:.02,smudge:true,noPv:true,dab(){}},
  {id:'shape',name:'צורות',size:6,pv:6,sp:1,shape:true,noPv:true,dab(){}},
  {id:'fill',name:'דלי צבע',size:1,pv:1,fill:true,noPv:true,dab(){}},
  {id:'blur',name:'טשטוש',size:40,pv:20,sp:.1,fx:'blur',noPv:true,dab(){}},
@@ -1486,7 +1486,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='95';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='96';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
