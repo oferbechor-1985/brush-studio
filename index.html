@@ -362,6 +362,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
   </div>
   <div class="vpanel" id="pf" hidden role="group" aria-label="גודל הדף">
     <div class="vrow"><strong id="pfInfo" dir="ltr" style="font:500 14px var(--f-mono)"></strong></div>
+    <div class="vrow" id="pfNum" dir="ltr" style="gap:8px;align-items:center"><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)">X<input type="number" id="pfW" inputmode="numeric" min="1" step="1" style="width:84px;min-height:40px;font:500 15px var(--f-mono);text-align:center" aria-label="רוחב הדף בפיקסלים"></label><span>×</span><label style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)">Y<input type="number" id="pfH" inputmode="numeric" min="1" step="1" style="width:84px;min-height:40px;font:500 15px var(--f-mono);text-align:center" aria-label="גובה הדף בפיקסלים"></label></div>
     <div class="vrow"><span id="pfHelp" style="font-size:12px;color:var(--muted)"></span></div>
     <div class="vrow"><button class="btn" id="pfOk">אישור</button><button class="btn" id="pfReset">איפוס</button><button class="btn" id="pfCancel">ביטול</button></div>
   </div>
@@ -1502,7 +1503,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='102';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='103';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2133,7 +2134,9 @@ const HELP_PAGE='גררו פינה או צלע. הדף נשאר מלבן. שטח
 function layoutFrame(){
   const f=framing.f;
   Object.assign(pframe.style,{left:f.l+'px',top:f.t+'px',width:(f.r-f.l)+'px',height:(f.b-f.t)+'px'});
-  $('#pfInfo').textContent=framing.mode==='page'?`${Math.round((f.r-f.l)*DPR)} × ${Math.round((f.b-f.t)*DPR)} px`:'תמונה';
+  $('#pfInfo').textContent=framing.mode==='page'?'גודל הדף (px)':'תמונה';
+  $('#pfNum').hidden=framing.mode!=='page';
+  if(framing.mode==='page'){const w=$('#pfW'),h=$('#pfH');if(document.activeElement!==w)w.value=Math.round((f.r-f.l)*DPR);if(document.activeElement!==h)h.value=Math.round((f.b-f.t)*DPR);}
 }
 function enterFrame(mode,cv){
   exitFrame();setDrawer(false);setPanel(false);setLayersPanel(false);cancelStroke();
@@ -2181,6 +2184,17 @@ for(const h of pframe.querySelectorAll('.ph')){
   const up=e=>{if(hd&&e.pointerId===hd.id)hd=null;e.stopPropagation();};
   h.addEventListener('pointerup',up);h.addEventListener('pointercancel',up);
 }
+/* typing the page size: the left/top edges stay, the right/bottom edges move (like dragging them) */
+function pfType(){
+  if(!framing||framing.mode!=='page')return;
+  const w=Math.round(+$('#pfW').value),h=Math.round(+$('#pfH').value),o=framing.f;
+  if(!(w>=MINP/DPR*DPR&&h>=1))return;
+  const nw=Math.max(MINP,w/DPR),nh=Math.max(MINP,h/DPR),n={l:o.l,t:o.t,r:o.l+nw,b:o.t+nh};
+  if(!okSize(n.r-n.l,n.b-n.t)){$('#pfHelp').textContent='הגעתם לגודל המקסימלי של הדף.';return;}
+  $('#pfHelp').textContent=HELP_PAGE;framing.f=n;layoutFrame();
+}
+$('#pfW').addEventListener('input',pfType);$('#pfH').addEventListener('input',pfType);
+for(const q of ['#pfW','#pfH'])$(q).addEventListener('blur',()=>{if(framing)layoutFrame();});
 $('#psize').addEventListener('click',()=>enterFrame('page'));
 $('#pfCancel').addEventListener('click',exitFrame);
 $('#pfReset').addEventListener('click',()=>{if(framing&&framing.mode==='page'){framing.f={l:0,t:0,r:W,b:H};layoutFrame();}});
