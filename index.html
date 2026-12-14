@@ -132,6 +132,13 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 .ibdot{display:block;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--muted)}
 .ibsw{display:block;width:34px;height:34px;border-radius:9px;border:2px solid var(--fg)}
 .ibzoom{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 8px);inset-inline-start:10px;align-items:center;min-height:32px;padding:0 10px;border-radius:16px;font:500 12px var(--f-mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);cursor:pointer}
+#ibTools{align-items:flex-start;justify-content:flex-start;padding:calc(var(--ibt,60px) + 6px) 8px 0}
+#ibTools .card{width:min(360px,100%);border-radius:18px;max-height:calc(100vh - var(--ibt,60px) - 16px);overflow:auto}
+.itools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.itools .btn{flex-direction:column;gap:4px;min-height:74px;padding:6px 4px;font:400 13px var(--f-ui);border-radius:14px}
+.itools .btn svg{width:30px;height:30px}
+.itools .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.itools .btn.soon{opacity:.6}
 #ibBr{align-items:flex-end;padding:0}
 #ibBr .card{width:min(640px,100%);max-width:100%;border-radius:20px 20px 0 0;max-height:78vh;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
 
@@ -289,7 +296,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
   <div class="ibtop" id="ibTop" role="toolbar" aria-label="סרגל כלים">
     <button class="btn" id="ibUndo" aria-label="בטל" title="בטל"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button class="btn" id="ibRedo" aria-label="החזר" title="החזר"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
-    <button class="btn" id="ibMenu" aria-label="אפשרויות (התפריט המלא)" title="אפשרויות (התפריט המלא)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
+    <button class="btn" id="ibMenu" aria-label="כלים" title="כלים" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
     <button class="btn" id="ibSel" aria-label="בחירה" title="בחירה" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/></svg></button>
     <button class="btn" id="ibHand" aria-label="הזזה וזום" title="הזזה וזום" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg></button>
     <button class="btn" id="ibShape" aria-label="צורות" title="צורות" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="1"/><circle cx="15" cy="15" r="5.5"/></svg></button>
@@ -318,6 +325,12 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <div class="dhead"><strong class="ttl">מברשות</strong><button class="btn" id="ibBrX" aria-label="סגור">סגור</button></div>
       <div class="chips" id="ibChips"><button class="chip" data-f="all" aria-pressed="true">הכול</button><button class="chip" data-f="draw" aria-pressed="false">מברשות</button><button class="chip" data-f="fx" aria-pressed="false">אפקטים וכלים</button></div>
       <nav class="brushes" id="ibGrid" aria-label="מברשות"></nav>
+    </div>
+  </div>
+  <div class="sheet" id="ibTools" hidden>
+    <div class="card" role="dialog" aria-label="כלים">
+      <div class="dhead"><strong class="ttl">כלים</strong><button class="btn" id="ibToolsX" aria-label="סגור">סגור</button></div>
+      <div class="itools" id="ibToolGrid"></div>
     </div>
   </div>
   <div class="vpanel" id="vp" hidden role="group" aria-label="זום וסיבוב">
@@ -1503,7 +1516,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='103';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='104';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2769,7 +2782,7 @@ function toggleTool(match,id){
 function ibSync(){
   if(!ibReady)return;
   $('#ibUndo').disabled=$('#undo').disabled;$('#ibRedo').disabled=$('#redo').disabled;
-  press($('#ibMenu'),drawerOpen);press($('#ibSel'),!!cur.sel);press($('#ibShape'),!!cur.shape);press($('#ibHand'),$('#hand').getAttribute('aria-pressed')==='true');
+  press($('#ibMenu'),!TB.hidden);press($('#ibSel'),!!cur.sel);press($('#ibShape'),!!cur.shape);press($('#ibHand'),$('#hand').getAttribute('aria-pressed')==='true');
   const z=st.size,pos=posFromSize(z);
   if(!ibBusy){SZ.value=pos;OP.value=$('#opac').value;}
   const fh=$('#fadeCtl').hidden;$('#ibFadeRow').hidden=fh;if(!fh){if(!ibBusy)$('#ibFade').value=$('#fade').value;$('#ibFadeOut').textContent=$('#fade').value;}
@@ -2785,7 +2798,6 @@ function ibMeasure(){const r=document.body.style;r.setProperty('--ibt',T.offsetH
 new ResizeObserver(ibMeasure).observe(T);new ResizeObserver(ibMeasure).observe(B);
 $('#ibUndo').addEventListener('click',()=>$('#undo').click());
 $('#ibRedo').addEventListener('click',()=>$('#redo').click());
-$('#ibMenu').addEventListener('click',()=>$('#menu').click());
 $('#ibSel').addEventListener('click',()=>toggleTool(b=>!!b.sel,'selrect'));
 $('#ibShape').addEventListener('click',()=>toggleTool(b=>!!b.shape,'shape'));
 $('#ibHand').addEventListener('click',()=>{$('#hand').click();ibSync();});
@@ -2834,6 +2846,42 @@ function soon(title,text){
   const close=()=>ov.remove();ov.querySelector('button').addEventListener('click',close);ov.addEventListener('click',e=>{if(e.target===ov)close();});
   document.body.appendChild(ov);ov.querySelector('button').focus();
 }
+
+// tool palette (opened by the third button of the top bar)
+const TB=$('#ibTools'),TG=$('#ibToolGrid');
+const I=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
+const openSheet=f=>{ibFilt=f;$('#ibChips').querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f===f?'true':'false'));try{renderPreviews();}catch(_){}ibGrid();sheet.hidden=false;};
+const pick=id=>()=>{const b=byId(id);if(b){if(!special(cur))ibPrev=cur;selectBrush(b);}};
+const TOOLS=[
+ ['שרביט קסמים',I('<path d="M4 20L15 9"/><path d="M15 9l-2-2M18 3v3M16.5 4.5h3M20 10v2M19 11h2M8 4v2M7 5h2"/>'),pick('selcolor'),b=>b.sel==='color'],
+ ['התמרה',I('<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'),()=>tfStart()],
+ ['מסנן FX',I('<circle cx="12" cy="12" r="9"/><path d="M8 15V9h4M8 12h3M14 9l4 6M18 9l-4 6"/>'),()=>openSheet('fx')],
+ ['פלצור',I('<path d="M12 5c5 0 9 2 9 5s-4 5-9 5c-1 0-2 0-3-.2-.5 2-2 3.200-4 3.200"/><path d="M12 5c-5 0-9 2-9 5 0 2 2 3.600 5 4.500"/>'),pick('sellasso'),b=>b.sel==='lasso'],
+ ['מחק',I('<path d="M7 21l-4-4a2 2 0 010-3L13 4a2 2 0 013 0l5 5a2 2 0 010 3L12 21z"/><path d="M8 11l6 6"/>'),pick('eraser'),b=>!!b.erase],
+ ['מברשת',I('<path d="M3 21c0-4 2-6 5-6 2 0 3 1 3 3 0 2-3 3-8 3z"/><path d="M10 15L19 4a2 2 0 013 3L13 17"/>'),()=>openSheet('draw')],
+ ['טשטוש',I('<path d="M12 3s6 6.500 6 11a6 6 0 01-12 0c0-4.500 6-11 6-11z"/>'),pick('blur'),b=>b.id==='blur'],
+ ['מריחה',I('<path d="M5 19c0-3 2-4 4-4 1.500 0 2.500 1 2.500 2.500C11.500 19 9 20 5 19z"/><path d="M11 15l6-8c1-1.500 3-.5 2.500 1L14 16"/>'),pick('smudge'),b=>!!b.smudge],
+ ['מיכל צבע',I('<path d="M12 3l8 8-8 8-8-8z"/><path d="M4 11h16M21 15c0 1.500-1 2.500-1 2.500s-1-1-1-2.500a1 1 0 012 0z"/>'),pick('fill'),b=>b.id==='fill'],
+ ['עט מיוחד',I('<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M17 3l1-1M21 7l1-1M20 2v2M22 4h-2"/>'),null],
+ ['טקסט',I('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),null],
+ ['וקטור',I('<path d="M5 3l14 9-6 1.500L10 20z"/>'),null],
+ ['טפטפת',I('<path d="M14 6l4 4M16 4a2.800 2.800 0 014 4l-3 3-4-4zM13 9L4 18v3h3l9-9"/>'),pick('pick'),b=>!!b.pick],
+ ['מחלק פאנלים',I('<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 11h18M12 3v8M9 11v10"/>'),null],
+ ['קנבס',I('<rect x="4" y="4" width="16" height="16"/><path d="M4 9h5M9 4v5M15 20v-5h5"/>'),()=>$('#psize').click()]
+];
+const TOOLS_SOON={'עט מיוחד':'עטים עם עזרים כמו סימטריה ומדריכים.','טקסט':'הוספת טקסט לציור.','וקטור':'קווים וצורות שאפשר לערוך אחר כך.','מחלק פאנלים':'חלוקת הדף לפאנלים, לקומיקס.'};
+function toolsBuild(){
+  TG.textContent='';
+  TOOLS.forEach(([name,icon,fn,isOn])=>{
+    const b=document.createElement('button');b.type='button';b.className='btn'+(fn?'':' soon');
+    b.innerHTML=icon+'<span></span>';b.querySelector('span').textContent=name;
+    if(isOn&&isOn(cur))b.setAttribute('aria-pressed','true');
+    b.addEventListener('click',()=>{TB.hidden=true;if(fn){fn();ibSync();}else soon(name,TOOLS_SOON[name]||'');});
+    TG.appendChild(b);});
+}
+$('#ibToolsX').addEventListener('click',()=>{TB.hidden=true;ibSync();});
+TB.addEventListener('click',e=>{if(e.target===TB){TB.hidden=true;ibSync();}});
+$('#ibMenu').addEventListener('click',()=>{toolsBuild();TB.hidden=false;});
 $('#ibRef').addEventListener('click',()=>soon('תמונת ייחוס','כאן תפתחו תמונה שתוצג לצד הציור, ותוכלו לדגום ממנה צבעים. הכלי עדיין בבנייה ויגיע בגרסה הבאה.'));
 $('#ibRuler').addEventListener('click',()=>soon('סרגל ומדריכים','סרגל וקווים מנחים שיעזרו לצייר קווים ישרים ומעגלים מדויקים. הכלי עדיין בבנייה.'));
 // switch between the new layout and the old quick-tools bar
