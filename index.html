@@ -132,11 +132,15 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 .ibdot{display:block;border-radius:50%;background:var(--fg);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--muted)}
 .ibsw{display:block;width:34px;height:34px;border-radius:9px;border:2px solid var(--fg)}
 .ibzoom{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 8px);inset-inline-start:10px;align-items:center;min-height:32px;padding:0 10px;border-radius:16px;font:500 12px var(--f-mono);background:var(--panel);color:var(--fg);border:1px solid var(--line);cursor:pointer}
-#ibTools{align-items:flex-start;justify-content:flex-start;padding:calc(var(--ibt,60px) + 6px) 8px 0}
-#ibTools .card{width:min(360px,100%);border-radius:18px;max-height:calc(100vh - var(--ibt,60px) - 16px);overflow:auto}
-.itools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.itools .btn{flex-direction:column;gap:4px;min-height:74px;padding:6px 4px;font:400 13px var(--f-ui);border-radius:14px}
-.itools .btn svg{width:30px;height:30px}
+#ibTools{align-items:flex-start;justify-content:flex-start;padding:calc(var(--ibt,60px) + 4px) 8px 0}
+#ibTools .card{width:min(264px,100%);border-radius:16px;max-height:calc(100vh - var(--ibt,60px) - 16px);overflow:auto;padding:8px}
+#ibTools .dhead{margin:0 0 6px;min-height:0}
+#ibTools .ttl{font-size:14px}
+#ibTools .dhead .btn{min-height:32px;padding:0 10px;font-size:12px}
+.itools{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.itools .btn{flex-direction:column;gap:2px;min-height:54px;padding:3px 2px;font:400 11px/1.1 var(--f-ui);border-radius:10px;text-align:center}
+.itools .btn svg{width:22px;height:22px}
+.itools .btn span{max-width:100%}
 .itools .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .itools .btn.soon{opacity:.6}
 #ibBr{align-items:flex-end;padding:0}
@@ -1516,7 +1520,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='104';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='105';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
