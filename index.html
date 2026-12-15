@@ -369,6 +369,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <button class="btn" id="lMerge">מזג למטה</button>
       <button class="btn" id="lUp" aria-label="הזז שכבה למעלה">▲</button>
       <button class="btn" id="lDown" aria-label="הזז שכבה למטה">▼</button>
+      <button class="btn" id="lClip" aria-pressed="false" title="הצג את השכבה רק איפה שיש צבע בשכבה שמתחתיה">חתוך לשכבה שמתחת</button>
       <button class="btn" id="lRen">שם</button>
       <button class="btn" id="lClr">נקה שכבה</button>
       <button class="btn" id="lWhite" title="הופך לבן לשקוף בשכבה, עם שליטה ברמה">לבן לשקוף</button>
@@ -935,9 +936,18 @@ const MAXL=10,MAXLPX=24e6;
 const BLENDS=[['source-over','רגיל'],['multiply','הכפלה'],['screen','מסך'],['overlay','שכבת-על'],['darken','האפלה'],['lighten','הבהרה'],['color-dodge','הבהרת צבע'],['color-burn','צריבת צבע'],['hard-light','אור חזק'],['soft-light','אור רך'],['difference','הפרש'],['exclusion','החרגה'],['hue','גוון'],['saturation','רוויה'],['color','צבע'],['luminosity','בהירות']];
 const blendOk=v=>BLENDS.some(b=>b[0]===v)?v:'source-over';
 function newLayer(cv){cv=cv||document.createElement('canvas');return {id:++layerSeq,name:'שכבה '+layerSeq,visible:true,locked:false,opacity:1,blend:'source-over',cv,ctx:cv.getContext('2d')};}
-function sizeLayer(L,pw,ph,nw,nh){L.cv.width=pw;L.cv.height=ph;L.cv.style.width=nw+'px';L.cv.style.height=nh+'px';L.ctx.setTransform(DPR,0,0,DPR,0,0);}
-function styleLayer(L){L.cv.style.display=L.visible?'':'none';L.cv.style.opacity=L.opacity<1?String(L.opacity):'';L.cv.style.mixBlendMode=L.blend&&L.blend!=='source-over'?L.blend:'';}
-function relayer(){const anchor=$('#ish');for(const L of layers)world.insertBefore(L.cv,anchor);world.insertBefore($('#selv'),anchor);world.insertBefore(live,active.cv.nextSibling);}
+function sizeLayer(L,pw,ph,nw,nh){L.cv.width=pw;L.cv.height=ph;L.cv.style.width=nw+'px';L.cv.style.height=nh+'px';L.ctx.setTransform(DPR,0,0,DPR,0,0);if(L.vw){L.vw.width=pw;L.vw.height=ph;L.vw.style.width=nw+'px';L.vw.style.height=nh+'px';}}
+/* clipping: a clipped layer is shown only where the nearest unclipped layer below it has paint. Its own pixels stay untouched; a view canvas (vw) shows the masked result. */
+let clipDirty=false;
+const clipBase=L=>{for(let j=layers.indexOf(L)-1;j>=0;j--)if(!layers[j].clip)return layers[j];return null;};
+function clipRender(L,dst){const b=clipBase(L),c=dst||document.createElement('canvas');c.width=L.cv.width;c.height=L.cv.height;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);if(!b||!b.visible)return c;g.drawImage(L.cv,0,0);g.globalCompositeOperation='destination-in';g.drawImage(b.cv,0,0);g.globalCompositeOperation='source-over';return c;}
+function ensureVw(L){if(L.vw)return;const v=document.createElement('canvas');v.className=L.cv.className;v.style.cssText=L.cv.style.cssText;v.width=L.cv.width;v.height=L.cv.height;L.vw=v;}
+function clipRefreshAll(){clipDirty=false;for(const L of layers)if(L.clip&&L.vw&&L.visible)clipRender(L,L.vw);}
+setInterval(()=>{if(clipDirty||(typeof act!=='undefined'&&act))if(layers.some(L=>L.clip))clipRefreshAll();else clipDirty=false;},110);
+function styleLayer(L){const o=L.opacity<1?String(L.opacity):'',m=L.blend&&L.blend!=='source-over'?L.blend:'';
+  if(L.clip){ensureVw(L);L.cv.style.display='none';L.vw.style.display=L.visible?'':'none';L.vw.style.opacity=o;L.vw.style.mixBlendMode=m;clipDirty=true;}
+  else{L.cv.style.display=L.visible?'':'none';L.cv.style.opacity=o;L.cv.style.mixBlendMode=m;if(L.vw)L.vw.style.display='none';}}
+function relayer(){const anchor=$('#ish');for(const L of layers){world.insertBefore(L.cv,anchor);if(L.vw&&L.clip)world.insertBefore(L.vw,anchor);}world.insertBefore($('#selv'),anchor);const top=active.clip&&active.vw?active.vw:active.cv;world.insertBefore(live,top.nextSibling);}
 function setActive(L){if(tfOn&&L!==tfLayer)tfCancel();if(wtOn&&L!==wtLayer)wtCancel();active=L;main=L.cv;mctx=L.ctx;sctx.clearRect(0,0,shadow.width,shadow.height);sctx.drawImage(L.cv,0,0);relayer();renderLayersUI();}
 {const L0=newLayer($('#main'));layers.push(L0);active=L0;main=L0.cv;mctx=L0.ctx;}
 function copyCv(cv){const t=document.createElement('canvas');t.width=cv.width;t.height=cv.height;t.getContext('2d').drawImage(cv,0,0);return t;}
@@ -1523,7 +1533,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='106';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='107';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -1578,14 +1588,14 @@ const lp=$('#lp'),llist=$('#llist'),lMsg=$('#lMsg');let lMsgT=0;
 function layerMsg(t){lMsg.textContent=t;clearTimeout(lMsgT);lMsgT=setTimeout(()=>{lMsg.textContent='';},3500);}
 function compData(x0,y0,w,h){ // what you see, all visible layers with their opacity (no paper)
   const t=document.createElement('canvas');t.width=w;t.height=h;const c=t.getContext('2d',{willReadFrequently:true});
-  for(const L of layers){if(!L.visible)continue;c.globalAlpha=L.opacity;c.globalCompositeOperation=L.blend||'source-over';c.drawImage(L.cv,x0,y0,w,h,0,0,w,h);}c.globalCompositeOperation='source-over';
+  for(const L of layers){if(!L.visible)continue;c.globalAlpha=L.opacity;c.globalCompositeOperation=L.blend||'source-over';c.drawImage(L.clip?clipRender(L):L.cv,x0,y0,w,h,0,0,w,h);}c.globalCompositeOperation='source-over';
   return c.getImageData(0,0,w,h).data;
 }
-function drawLayers(c,x,y,w,h){c.save();for(const L of layers){if(!L.visible)continue;c.globalAlpha=L.opacity;c.globalCompositeOperation=L.blend||'source-over';c.drawImage(L.cv,x,y,w,h);}c.restore();}
+function drawLayers(c,x,y,w,h){c.save();for(const L of layers){if(!L.visible)continue;c.globalAlpha=L.opacity;c.globalCompositeOperation=L.blend||'source-over';c.drawImage(L.clip?clipRender(L):L.cv,x,y,w,h);}c.restore();}
 function insertLayer(L,idx){layers.splice(idx,0,L);styleLayer(L);setActive(L);}
-function removeLayer(L){const i=layers.indexOf(L),was=L===active;layers.splice(i,1);L.cv.remove();setActive(was?layers[Math.max(0,i-1)]:active);return i;}
+function removeLayer(L){const i=layers.indexOf(L),was=L===active;layers.splice(i,1);L.cv.remove();if(L.vw)L.vw.remove();setActive(was?layers[Math.max(0,i-1)]:active);return i;}
 function moveTo(L,to){layers.splice(layers.indexOf(L),1);layers.splice(to,0,L);relayer();renderLayersUI();}
-function mergeDown(upper,lower){const c=lower.ctx;c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=upper.visible?upper.opacity:0;c.globalCompositeOperation=upper.blend||'source-over';c.drawImage(upper.cv,0,0);c.restore();}
+function mergeDown(upper,lower){const c=lower.ctx;c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=upper.visible?upper.opacity:0;c.globalCompositeOperation=upper.blend||'source-over';c.drawImage(upper.clip?clipRender(upper):upper.cv,0,0);c.restore();}
 function layerUndo(e){
   if(e.op==='add')removeLayer(e.L);
   else if(e.op==='addmany')[...e.Ls].reverse().forEach(removeLayer);
@@ -1626,7 +1636,7 @@ function renderLayersUI(){mmMark();
     const nm=document.createElement('button');nm.type='button';nm.className='lname';let lt=0,llong=false;
     const paint=()=>{lk.setAttribute('aria-pressed',L.locked?'true':'false');eye.setAttribute('aria-pressed',L.visible?'true':'false');
       lk.innerHTML=L.locked?'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>':'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7-2.6"/></svg>';
-      lk.style.opacity=L.locked?'1':'.45';nm.textContent=(L.locked?'🔒 ':'')+L.name;
+      lk.style.opacity=L.locked?'1':'.45';nm.textContent=(L.locked?'🔒 ':'')+(L.clip?'↳ ':'')+L.name;
       const o=row.querySelector('.lop'),u=row.querySelector('output');if(o){o.disabled=!!L.locked;o.style.opacity=L.locked?'.4':'';}if(u){u.style.opacity=L.locked?'.4':'';u.style.pointerEvents=L.locked?'none':'';u.tabIndex=L.locked?-1:0;}};
     row._L=L;row._paint=paint;
     for(const [btn,key] of [[eye,'visible'],[lk,'locked']]){
@@ -1651,6 +1661,7 @@ function renderLayersUI(){mmMark();
   $('#lMove').hidden=!(multiOn&&multiSet.size>0);
   const i=layers.indexOf(active);
   {const sb=$('#lBlend');if(!sb.options.length)BLENDS.forEach(([v,n])=>{const o=document.createElement('option');o.value=v;o.textContent=n;sb.appendChild(o);});sb.value=blendOk(active.blend);sb.disabled=!!active.locked;}
+  {const cb=$('#lClip');cb.disabled=i<=0||!!active.locked;cb.setAttribute('aria-pressed',active.clip?'true':'false');}
   $('#lUp').disabled=i>=layers.length-1;$('#lDown').disabled=i<=0;$('#lMerge').disabled=i<=0;$('#lDel').disabled=layers.length<2;
 }
 $('#lMulti').addEventListener('click',()=>{multiOn=!multiOn;multiSet.clear();if(multiOn)multiSet.add(active);$('#lMulti').setAttribute('aria-pressed',multiOn?'true':'false');renderLayersUI();layerMsg(multiOn?'נגעו בשכבות כדי לסמן או לבטל סימון.':'');});
@@ -1686,7 +1697,7 @@ $('#lAdd').addEventListener('click',()=>{
 });
 $('#lDup').addEventListener('click',()=>{
   if(!canAdd())return;const src=active,L=newLayer();sizeLayer(L,main.width,main.height,W,H);
-  L.ctx.save();L.ctx.setTransform(1,0,0,1,0,0);L.ctx.drawImage(src.cv,0,0);L.ctx.restore();L.name=(src.name+' 2').slice(0,24);L.opacity=src.opacity;L.blend=src.blend;L.visible=src.visible;
+  L.ctx.save();L.ctx.setTransform(1,0,0,1,0,0);L.ctx.drawImage(src.cv,0,0);L.ctx.restore();L.name=(src.name+' 2').slice(0,24);L.opacity=src.opacity;L.blend=src.blend;L.clip=src.clip;L.visible=src.visible;styleLayer(L);
   const idx=layers.indexOf(src)+1;insertLayer(L,idx);pushHist({layerOp:true,op:'add',L,idx});
 });
 $('#lDel').addEventListener('click',()=>{
@@ -1696,6 +1707,7 @@ $('#lDel').addEventListener('click',()=>{
 });
 $('#lUp').addEventListener('click',()=>{const from=layers.indexOf(active);if(from>=layers.length-1)return;moveTo(active,from+1);pushHist({layerOp:true,op:'move',L:active,from,to:from+1});});
 $('#lDown').addEventListener('click',()=>{const from=layers.indexOf(active);if(from<=0)return;moveTo(active,from-1);pushHist({layerOp:true,op:'move',L:active,from,to:from-1});});
+$('#lClip').addEventListener('click',()=>{if(active.locked||layers.indexOf(active)<=0)return;active.clip=!active.clip;styleLayer(active);relayer();clipRefreshAll();renderLayersUI();scheduleSave();});
 $('#lBlend').addEventListener('change',()=>{if(active.locked)return;active.blend=blendOk($('#lBlend').value);styleLayer(active);scheduleSave();});
 $('#lMerge').addEventListener('click',()=>{
   const idx=layers.indexOf(active);if(idx<=0)return;const upper=active,lower=layers[idx-1],before=copyCv(lower.cv);
@@ -2048,7 +2060,7 @@ const HELP=[
  {t:'לשכפל אזור מהציור',k:['משכפל','שכפול','clone','סטמפ','לשכפל מה'],a:['בחרו בכלי "שכפול" ב"אפקטים וכלים".','הקישו על האזור שרוצים להעתיק ממנו, ואז צרו על המקום החדש.']},
  {t:'העבודות שלי (שמירה בתוך האפליקציה)',k:['העבודות שלי','איפה העבודה','לא מוצא','אבדה','נעלמה','שמרתי ולא','רשימת עבודות'],a:['בתפריט ← "דף" ← "העבודות שלי" יש רשימה של העבודות שנשמרו בתוך האפליקציה, עם תצוגה מקדימה.','"שמור את העבודה הנוכחית" שומר עם כל השכבות. "פתח" טוען, "מחק" מוחק.','העבודות נשארות במכשיר הזה בלבד. להעברה למכשיר אחר השתמשו ב"שמור עבודה" או "שתף עבודה".']},
  {t:'דגימת צבע מהציור בלחיצה ארוכה',k:['לדגום צבע','בחירת צבע מהציור','טפטפת','לחיצה ארוכה','להעתיק צבע'],a:['לחיצה ארוכה של שתי שניות על נקודה בציור, בלי להזיז את האצבע, הופכת את הצבע שמתחתיה לצבע הנוכחי.','הנקודה שצוירה בזמן הלחיצה מתבטלת. אפשר גם להשתמש במברשת "טפטפת".']},
- {t:'מצבי מיזוג בשכבות',k:['מיזוג','הכפלה','מסך','שכבת-על','blend','multiply','צללים','אורות'],a:['בלוח השכבות, מתחת לרשימה, יש "מצב מיזוג" לשכבה הפעילה: 16 מצבים כמו הכפלה, מסך, שכבת-על ואור רך.','הכפלה מכהה (טוב לצללים), מסך מבהיר (טוב לאורות). המצב נשמר עם הציור ונכלל בשמירה ובייצוא.']},
+ {t:'מצבי מיזוג בשכבות',k:['מיזוג','הכפלה','מסך','שכבת-על','blend','multiply','צללים','אורות'],a:['בלוח השכבות, מתחת לרשימה, יש "מצב מיזוג" לשכבה הפעילה: 16 מצבים כמו הכפלה, מסך, שכבת-על ואור רך.','הכפלה מכהה (טוב לצללים), מסך מבהיר (טוב לאורות). המצב נשמר עם הציור ונכלל בשמירה ובייצוא.','"חתוך לשכבה שמתחת": השכבה תוצג רק איפה שיש צבע בשכבה שמתחתיה, וכך אפשר לצבוע בלי לחרוג מהקווים. שום דבר לא נמחק, ואפשר לבטל בלחיצה נוספת.']},
  {t:'פריסה בסגנון ibisPaint',k:['סרגל תחתון','גודל ואטימות','סליידרים','פריסה','כפתורים למטה','ibisPaint'],a:['למעלה: ביטול, שחזור, התפריט המלא, בחירה, זכוכית מגדלת, צורות, סרגל ותמונת ייחוס (שני האחרונים עדיין בבנייה).','למטה: סליידרים של גודל ואטימות עם + ו־ ומספר שאפשר להקליד, ומתחתם מחק או מברשת, בחירת מברשת, תצוגת גודל, צבע, הסתרת הסליידרים, שכבות וחזרה לתפריט הדף.','אפשר לחזור לסרגל הישן: בתפריט המלא, בקטע "דף", לבטל את הסימון "פריסה בסגנון ibisPaint".']},
  {t:'צילום תמונה',k:['מצלמה','צילום','תמונות שהוספתי','צלם'],a:['בתפריט, ליד "תמונה", יש כפתור "צלם" שפותח את המצלמה. התמונה נשמרת ב"העבודות שלי" תחת "תמונות שהוספתי".','משם לוחצים "הוסף לציור" כדי להכניס אותה לציור, או "מחק" כדי להסיר.']},
  {t:'לבן לשקוף בשכבה',k:['לבן לשקוף','רקע לבן','שקיפות','להסיר רקע','להעלים לבן','רקע שקוף'],a:['בחלון השכבות, "לבן לשקוף" הופך לבן בשכבה הפעילה לשקוף.','הסליידר קובע כמה להסיר: 0 מסיר רק לבן מלא, ובערכים גבוהים מסירים גם אפורים בהירים וצבעים בהירים, ובערך 100 הכול, גם שחור.','הכלי עובד גם על צבעים: צבע בהיר מאוד נעלם מוקדם, וצבע חזק רק בערכים גבוהים. "החל" שומר, ואפשר לבטל עם ביטול.']},
@@ -2303,10 +2315,10 @@ const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('brush-studio',1);r
 async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
 async function idbSet(k,v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 let saveT=0,restoring=true;
-function scheduleSave(){mmMark();if(restoring)return;clearTimeout(saveT);saveT=setTimeout(()=>saveNow().catch(()=>{}),900);}
+function scheduleSave(){clipDirty=true;mmMark();if(restoring)return;clearTimeout(saveT);saveT=setTimeout(()=>saveNow().catch(()=>{}),900);}
 async function saveNow(){
   if(restoring||!W||tfOn)return;clearTimeout(saveT);saveT=0;
-  const ls=[];for(const L of layers){const blob=await new Promise(res=>L.cv.toBlob(res,'image/png'));if(!blob)return;ls.push({blob,name:L.name,visible:L.visible,locked:L.locked,opacity:L.opacity,blend:L.blend});}
+  const ls=[];for(const L of layers){const blob=await new Promise(res=>L.cv.toBlob(res,'image/png'));if(!blob)return;ls.push({blob,name:L.name,visible:L.visible,locked:L.locked,opacity:L.opacity,blend:L.blend,clip:!!L.clip});}
   saveViewOnly();
   await idbSet('doc',{v:2,layers:ls,active:layers.indexOf(active),w:W,h:H,dpr:DPR,paper:app.dataset.paper,fixed:pageFixed,view:{vx,vy,vz,va},color:st.color,brush:lastDrawBrush.id,size:st.size,palette:[...myColors]});
 }
@@ -2361,7 +2373,7 @@ async function loadDoc(d,replace){
       if(replace)for(const L of layers){L.ctx.save();L.ctx.setTransform(1,0,0,1,0,0);L.ctx.clearRect(0,0,L.cv.width,L.cv.height);L.ctx.restore();}
       while(layers.length<src.length){const L=newLayer();layers.push(L);sizeLayer(L,main.width,main.height,W,H);}
       layers.forEach((L,i)=>{
-        const q=src[i]||{};if(q.name)L.name=String(q.name).slice(0,24);L.visible=q.visible!==false;L.locked=!!q.locked;L.opacity=Number.isFinite(q.opacity)?clamp(q.opacity,0,1):1;L.blend=blendOk(q.blend);styleLayer(L);
+        const q=src[i]||{};if(q.name)L.name=String(q.name).slice(0,24);L.visible=q.visible!==false;L.locked=!!q.locked;L.opacity=Number.isFinite(q.opacity)?clamp(q.opacity,0,1):1;L.blend=blendOk(q.blend);L.clip=!!q.clip;styleLayer(L);
         if(bmps[i]){L.ctx.save();L.ctx.setTransform(1,0,0,1,0,0);L.ctx.drawImage(bmps[i],0,0,L.cv.width,L.cv.height);L.ctx.restore();if(bmps[i].close)bmps[i].close();}
       });
       setActive(layers[clamp(d.active|0,0,layers.length-1)]);
@@ -2381,7 +2393,7 @@ async function loadDoc(d,replace){
 /* ---------- project file: save & reopen to continue ---------- */
 const blobToUrl=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b);});
 async function buildProject(){
-    const ls=[];for(const L of layers){const blob=await new Promise(res=>L.cv.toBlob(res,'image/png'));if(!blob)throw 0;ls.push({name:L.name,visible:L.visible,locked:L.locked,opacity:L.opacity,blend:L.blend,png:await blobToUrl(blob)});}
+    const ls=[];for(const L of layers){const blob=await new Promise(res=>L.cv.toBlob(res,'image/png'));if(!blob)throw 0;ls.push({name:L.name,visible:L.visible,locked:L.locked,opacity:L.opacity,blend:L.blend,clip:!!L.clip,png:await blobToUrl(blob)});}
     const doc={app:'OBPaint',v:1,w:W,h:H,fixed:pageFixed,paper:app.dataset.paper,view:{vx,vy,vz,va},color:st.color,brush:lastDrawBrush.id,size:st.size,active:layers.indexOf(active),palette:[...myColors],layers:ls};
     return new Blob([JSON.stringify(doc)],{type:'application/octet-stream'});
 }
@@ -2490,7 +2502,7 @@ async function importProjectText(text){
     j.layers.forEach((q,i)=>{
       const L=newLayer();sizeLayer(L,main.width,main.height,W,H);
       L.ctx.save();L.ctx.setTransform(1,0,0,1,0,0);L.ctx.drawImage(bm[i],dx,dy,Math.round(j.w*DPR),Math.round(j.h*DPR));L.ctx.restore();if(bm[i].close)bm[i].close();
-      if(q.name)L.name=String(q.name).slice(0,24);L.visible=q.visible!==false;L.opacity=Number.isFinite(q.opacity)?clamp(q.opacity,0,1):1;L.blend=blendOk(q.blend);L.locked=false;
+      if(q.name)L.name=String(q.name).slice(0,24);L.visible=q.visible!==false;L.opacity=Number.isFinite(q.opacity)?clamp(q.opacity,0,1):1;L.blend=blendOk(q.blend);L.clip=!!q.clip;L.locked=false;
       layers.splice(layers.length,0,L);styleLayer(L);Ls.push(L);
     });
     setActive(Ls[Ls.length-1]);
@@ -2504,7 +2516,7 @@ async function openProjectText(text){
     const j=JSON.parse(text);
     if(j.app!=='OBPaint'||!Array.isArray(j.layers)||!j.layers.length||!(j.w>0&&j.h>0)||j.layers.length>MAXL||j.w*j.h*DPR*DPR*j.layers.length>MAXLPX*MAXL)throw 0;
     if(!confirm('לפתוח את קובץ העבודה? הציור הנוכחי יוחלף.'))return;
-    const layersIn=[];for(const q of j.layers){if(typeof q.png!=='string'||!q.png.startsWith('data:image/png'))throw 0;layersIn.push({blob:await (await fetch(q.png)).blob(),name:q.name,visible:q.visible,locked:q.locked,opacity:q.opacity,blend:q.blend});}
+    const layersIn=[];for(const q of j.layers){if(typeof q.png!=='string'||!q.png.startsWith('data:image/png'))throw 0;layersIn.push({blob:await (await fetch(q.png)).blob(),name:q.name,visible:q.visible,locked:q.locked,opacity:q.opacity,blend:q.blend,clip:q.clip});}
     restoring=true;
     await loadDoc({layers:layersIn,w:j.w,h:j.h,fixed:j.fixed,paper:j.paper,view:j.view,color:j.color,brush:j.brush,size:j.size,active:j.active,palette:Array.isArray(j.palette)?j.palette:[]},true);
     restoring=false;fitView();mmMark();scheduleSave();setDrawer(false);$('#gal').hidden=true;return true;
@@ -2516,7 +2528,7 @@ const wk=$('#wk'),wkList=$('#wkList'),wkMsg=$('#wkMsg');
 async function idbDel(k){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 async function idbMetas(){const db=await idb();return new Promise((res,rej)=>{const out=[],q=db.transaction('kv').objectStore('kv').openCursor(IDBKeyRange.bound('wm:','wm:\uffff'));q.onsuccess=()=>{const c=q.result;if(c){out.push(c.value);c.continue();}else res(out);};q.onerror=()=>rej(q.error);});}
 function wkThumb(){const w=160,h=Math.max(1,Math.round(H/W*w)),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);
-  for(const L of layers)if(L.visible){g.globalAlpha=L.opacity;g.globalCompositeOperation=L.blend||'source-over';g.drawImage(L.cv,0,0,w,h);}g.globalAlpha=1;g.globalCompositeOperation='source-over';return c.toDataURL('image/jpeg',.7);}
+  for(const L of layers)if(L.visible){g.globalAlpha=L.opacity;g.globalCompositeOperation=L.blend||'source-over';g.drawImage(L.clip?clipRender(L):L.cv,0,0,w,h);}g.globalAlpha=1;g.globalCompositeOperation='source-over';return c.toDataURL('image/jpeg',.7);}
 const wkSay=t=>{wkMsg.textContent=t;};
 async function wkRefresh(){
   wkList.textContent='';let ms;try{ms=await idbMetas();}catch(_){wkSay('לא הצלחתי לקרוא את העבודות השמורות.');return;}
