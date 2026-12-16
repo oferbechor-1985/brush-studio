@@ -143,6 +143,11 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 .itools .btn span{max-width:100%}
 .itools .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .itools .btn.soon{opacity:.6}
+#rulg{position:absolute;left:0;top:0;overflow:visible;z-index:7;pointer-events:none;width:1px;height:1px}
+#rulg .rh{pointer-events:auto;touch-action:none;cursor:grab;fill:var(--accent);fill-opacity:.85;stroke:#fff;stroke-width:calc(var(--iz,1)*2px);r:calc(var(--iz,1)*17px)}
+#rulg .rm{fill:#fff;fill-opacity:.9;stroke:var(--accent)}
+#rulg .rl{stroke:var(--accent);stroke-width:calc(var(--iz,1)*2px);stroke-opacity:.95}
+#rulg .rb{stroke:var(--accent);stroke-width:calc(var(--iz,1)*14px);stroke-opacity:.18}
 #symg{position:absolute;left:0;top:0;pointer-events:none;z-index:6;display:none}
 #ibSym .card{width:min(360px,100%)}
 .symrow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
@@ -288,7 +293,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 <div id="app" data-paper="light" dir="rtl" lang="he">
   <main class="stage" id="stage">
     <div id="bgtext" aria-hidden="true"><div id="bgtextIn"></div></div>
-    <div id="world"><canvas id="main"></canvas><canvas id="live"></canvas><canvas id="selv" hidden></canvas><div id="ish"></div><svg id="symg" aria-hidden="true"></svg><div id="wf"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div><div id="cmark" hidden></div>
+    <div id="world"><canvas id="main"></canvas><canvas id="live"></canvas><canvas id="selv" hidden></canvas><div id="ish"></div><svg id="symg" aria-hidden="true"></svg><svg id="rulg" aria-label="סרגל" style="display:none"></svg><div id="wf"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i></div><div id="cmark" hidden></div>
       <div id="pframe" hidden data-mode="page"><div class="ph body" data-k="body"></div><div class="ph n" data-k="n"></div><div class="ph s" data-k="s"></div><div class="ph e" data-k="e"></div><div class="ph w" data-k="w"></div><div class="ph nw" data-k="nw"></div><div class="ph ne" data-k="ne"></div><div class="ph sw" data-k="sw"></div><div class="ph se" data-k="se"></div></div></div>
     <div class="hint" id="hint">פתחו את האפשרויות מהכפתור למעלה, ו"נקה" פותח דף חלק.</div>
   </main>
@@ -338,7 +343,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
   </div>
   <div class="sheet" id="ibSym" hidden>
     <div class="card" role="dialog" aria-label="סרגל וסימטריה">
-      <div class="dhead"><strong class="ttl">סימטריה</strong><button class="btn" id="ibSymX">סגור</button></div>
+      <div class="dhead"><strong class="ttl">סימטריה וסרגל</strong><button class="btn" id="ibSymX">סגור</button></div>
       <p class="shnote">כל קו שתצייר ישוכפל בצורה סימטרית סביב מרכז הדף. הקווים המנחים לא נשמרים בציור.</p>
       <div class="symrow" id="symModes" role="group" aria-label="סוג סימטריה">
         <button class="btn" data-m="off" aria-pressed="true">כבוי</button>
@@ -351,7 +356,11 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
         <label class="vrow" style="gap:8px">מספר חלקים<input type="range" id="symN" min="2" max="16" value="6" style="flex:1"><output id="symNOut">6</output></label>
         <label class="chk"><input type="checkbox" id="symMir"> שיקוף (קליידוסקופ)</label>
       </div>
-      <p class="shnote" style="margin-top:8px">סרגל לקו ישר: בבנייה. הסימטריה פועלת עם מברשות ומחק, ולא עם שכפול, צורות, בחירות, דלי צבע וטפטפת.</p>
+      <div class="dhead" style="margin-top:12px"><strong class="ttl">סרגל ישר</strong></div>
+      <label class="chk"><input type="checkbox" id="rulOn"> הצג סרגל</label>
+      <p class="shnote">גוררים את העיגולים בקצוות כדי לסובב ולמתוח, ואת העיגול הלבן שבאמצע כדי להזיז. קו שמתחילים ליד הסרגל נצמד אליו, וקו שמתחילים רחוק ממנו נשאר חופשי.</p>
+      <div class="row"><button class="btn" id="rulReset">איפוס מיקום הסרגל</button></div>
+      <p class="shnote" style="margin-top:8px">הסימטריה והסרגל פועלים עם מברשות ומחק, ולא עם שכפול, צורות, בחירות, דלי צבע וטפטפת.</p>
     </div>
   </div>
   <div class="sheet" id="ibTools" hidden>
@@ -988,6 +997,19 @@ class SymStroke{
   takeBox(){return unionBox(this.list.map(k=>k.takeBox()));}
 }
 function unionBox(bs){let r=null;for(const b of bs){if(!b||b[0]>b[2]||b[1]>b[3])continue;if(!r)r=[b[0],b[1],b[2],b[3]];else{r[0]=Math.min(r[0],b[0]);r[1]=Math.min(r[1],b[1]);r[2]=Math.max(r[2],b[2]);r[3]=Math.max(r[3],b[3]);}}return r||[1e9,1e9,-1e9,-1e9];}
+/* straight ruler: a line with two end handles and a middle handle; a stroke that starts near the line is held on it */
+const RUL={on:false,ax:0,ay:0,bx:0,by:0,act:false};
+function rulProj(x,y){const dx=RUL.bx-RUL.ax,dy=RUL.by-RUL.ay,l2=dx*dx+dy*dy||1,t=((x-RUL.ax)*dx+(y-RUL.ay)*dy)/l2;return [RUL.ax+t*dx,RUL.ay+t*dy];}
+function rulSnap(x,y){const q=rulProj(x,y),thr=38/(typeof vz==='number'&&vz>0?vz:1);return Math.hypot(q[0]-x,q[1]-y)<=thr?q:null;}
+function rulDraw(){
+  const g=document.getElementById('rulg');if(!g)return;
+  if(!RUL.on){g.style.display='none';return;}
+  g.style.display='block';const dx=RUL.bx-RUL.ax,dy=RUL.by-RUL.ay,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,R=Math.hypot(W,H)*2,mx=(RUL.ax+RUL.bx)/2,my=(RUL.ay+RUL.by)/2;
+  const x1=mx-ux*R,y1=my-uy*R,x2=mx+ux*R,y2=my+uy*R,ln=c=>'<line class="'+c+'" x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'"/>';
+  const hd=(k,x,y,c)=>'<circle class="rh '+(c||'')+'" data-h="'+k+'" cx="'+x+'" cy="'+y+'"/>';
+  g.innerHTML=ln('rb')+ln('rl')+hd('a',RUL.ax,RUL.ay)+hd('b',RUL.bx,RUL.by)+hd('m',mx,my,'rm');
+}
+function rulStart(){if(!W)return;RUL.ax=W*.2;RUL.ay=H*.5;RUL.bx=W*.8;RUL.by=H*.5;}
 const symOk=b=>!(b.clone||b.pick||b.shape||b.sel||b.fill);
 function makeStroke(b,target,s){if(SYM.mode==='off'||!symOk(b))return new Stroke(b,target,s);const t=symTfs();return t.length?new SymStroke(b,target,s,t):new Stroke(b,target,s);}
 function symGuides(){
@@ -1434,7 +1456,8 @@ stage.addEventListener('pointerdown',e=>{
   e.preventDefault();
   if(tfOn){try{stage.setPointerCapture(e.pointerId);}catch(_){}const [px,py]=pos(e);act={id:e.pointerId,type:e.pointerType,tf:true,px,py};return;}
   if(hand||framing){try{stage.setPointerCapture(e.pointerId);}catch(_){}resetClear();hideHint();pan={id:e.pointerId,x:e.clientX,y:e.clientY,vx,vy};return;}
-  const b=cur,[x,y]=pos(e);
+  const b=cur;let [x,y]=pos(e);RUL.act=false;
+  if(RUL.on&&symOk(b)){const q=rulSnap(x,y);if(q){[x,y]=q;RUL.act=true;}}
   if((x<0||y<0||x>W||y>H)&&(b.fill||b.pick||b.clone)){dead.add(e.pointerId);return;} // brushes may start outside the page and draw once they enter it
   if(!active.visible&&!b.pick&&!b.sel){hint.textContent='השכבה הפעילה מוסתרת. הציגו אותה כדי לצייר.';hint.hidden=false;dead.add(e.pointerId);return;}
   if(active.locked&&!b.pick&&!b.sel){hint.textContent='השכבה הפעילה נעולה. בטלו את הנעילה בלוח השכבות כדי לצייר.';hint.hidden=false;dead.add(e.pointerId);return;}
@@ -1490,7 +1513,7 @@ stage.addEventListener('pointermove',e=>{
   if(e.pointerType==='pen')lastPen=performance.now();
   const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of (evs.length?evs:[e])){
-    const [x,y]=pos(ev),dt=Math.max(1,ev.timeStamp-act.t),sp=Math.hypot(x-act.x,y-act.y)/dt;
+    let [x,y]=pos(ev);if(RUL.act)[x,y]=rulProj(x,y);const dt=Math.max(1,ev.timeStamp-act.t),sp=Math.hypot(x-act.x,y-act.y)/dt;
     act.v=act.v*.7+sp*.3;act.pr=pressure(ev,act);act.stroke.add(x,y,act.pr);act.x=x;act.y=y;act.t=ev.timeStamp;
     if(act.b.clone&&cloneOff)moveMark(x+cloneOff[0],y+cloneOff[1]);
   }
@@ -1592,7 +1615,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='108';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='109';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2964,12 +2987,24 @@ $('#ibToolsX').addEventListener('click',()=>{TB.hidden=true;ibSync();});
 TB.addEventListener('click',e=>{if(e.target===TB){TB.hidden=true;ibSync();}});
 $('#ibMenu').addEventListener('click',()=>{toolsBuild();TB.hidden=false;});
 $('#ibRef').addEventListener('click',()=>soon('תמונת ייחוס','כאן תפתחו תמונה שתוצג לצד הציור, ותוכלו לדגום ממנה צבעים. הכלי עדיין בבנייה ויגיע בגרסה הבאה.'));
+const rg=document.getElementById('rulg');let rdrag=null;
+rg.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('[data-h]');if(!h)return;e.stopPropagation();e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch(_){}
+  const [px,py]=pos(e);rdrag={k:h.dataset.h,id:e.pointerId,px,py,o:{...RUL}};});
+rg.addEventListener('pointermove',e=>{if(!rdrag||e.pointerId!==rdrag.id)return;e.stopPropagation();const [px,py]=pos(e),d=rdrag,o=d.o;
+  if(d.k==='a'){RUL.ax=px;RUL.ay=py;}else if(d.k==='b'){RUL.bx=px;RUL.by=py;}
+  else{const mx=px-d.px,my=py-d.py;RUL.ax=o.ax+mx;RUL.ay=o.ay+my;RUL.bx=o.bx+mx;RUL.by=o.by+my;}
+  if(Math.hypot(RUL.bx-RUL.ax,RUL.by-RUL.ay)<20){RUL.ax=o.ax;RUL.ay=o.ay;RUL.bx=o.bx;RUL.by=o.by;}
+  rulDraw();});
+const rend=e=>{if(rdrag&&e.pointerId===rdrag.id){e.stopPropagation();rdrag=null;}};
+rg.addEventListener('pointerup',rend);rg.addEventListener('pointercancel',rend);
 const SYMD=$('#ibSym');
-function symUI(){SYMD.querySelectorAll('#symModes .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===SYM.mode?'true':'false'));$('#symRadRow').hidden=SYM.mode!=='rad';$('#symNOut').textContent=SYM.n;press($('#ibRuler'),SYM.mode!=='off');symGuides();}
+function symUI(){SYMD.querySelectorAll('#symModes .btn').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===SYM.mode?'true':'false'));$('#symRadRow').hidden=SYM.mode!=='rad';$('#symNOut').textContent=SYM.n;press($('#ibRuler'),SYM.mode!=='off'||RUL.on);$('#rulOn').checked=RUL.on;symGuides();rulDraw();}
 $('#ibRuler').addEventListener('click',()=>{symUI();SYMD.hidden=false;});
 $('#ibSymX').addEventListener('click',()=>{SYMD.hidden=true;});
 SYMD.addEventListener('click',e=>{if(e.target===SYMD)SYMD.hidden=true;});
 $('#symModes').addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;SYM.mode=b.dataset.m;symUI();});
+$('#rulOn').addEventListener('change',()=>{RUL.on=$('#rulOn').checked;if(RUL.on&&!(RUL.bx-RUL.ax||RUL.by-RUL.ay))rulStart();symUI();});
+$('#rulReset').addEventListener('click',()=>{rulStart();rulDraw();});
 $('#symN').addEventListener('input',()=>{SYM.n=+$('#symN').value;symUI();});
 $('#symMir').addEventListener('change',()=>{SYM.mir=$('#symMir').checked;symUI();});
 // switch between the new layout and the old quick-tools bar
