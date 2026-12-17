@@ -148,6 +148,19 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 #rulg .rm{fill:#fff;fill-opacity:.9;stroke:var(--accent)}
 #rulg .rl{stroke:var(--accent);stroke-width:calc(var(--iz,1)*2px);stroke-opacity:.95}
 #rulg .rb{stroke:var(--accent);stroke-width:calc(var(--iz,1)*14px);stroke-opacity:.18}
+#refwin{position:fixed;z-index:12;left:0;top:0;width:170px;height:190px;min-width:110px;min-height:120px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;overflow:hidden;touch-action:none}
+#refwin[hidden]{display:none}
+#refwin .rwbar{display:flex;align-items:center;gap:2px;padding:2px;cursor:grab;touch-action:none;background:var(--bg)}
+#refwin .rwbar .btn{min-height:34px;min-width:34px;padding:0;border-radius:8px}
+#refwin .rwbar svg{width:18px;height:18px}
+#refwin .rwgrip{flex:1;text-align:center;font-size:11px;color:var(--muted);user-select:none}
+#refwin .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#refwin img{flex:1;min-height:0;width:100%;object-fit:contain;background:#222;display:block;-webkit-user-drag:none;user-select:none}
+#refwin.pick img{cursor:crosshair}
+#refwin .rwsize{position:absolute;bottom:0;inset-inline-end:0;width:30px;height:30px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--muted) 50% 58%,transparent 58% 70%,var(--muted) 70% 78%,transparent 78%)}
+.rflist{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.rflist button{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.rflist img{width:100%;height:100%;object-fit:cover}
 #symg{position:absolute;left:0;top:0;pointer-events:none;z-index:6;display:none}
 #ibSym .card{width:min(360px,100%)}
 .symrow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
@@ -315,7 +328,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
     <button class="btn" id="ibHand" aria-label="הזזה וזום" title="הזזה וזום" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg></button>
     <button class="btn" id="ibShape" aria-label="צורות" title="צורות" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="11" height="11" rx="1"/><circle cx="15" cy="15" r="5.5"/></svg></button>
     <button class="btn" id="ibRuler" aria-label="סרגל וסימטריה" title="סרגל וסימטריה"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg></button>
-    <button class="btn" id="ibRef" aria-label="תמונת ייחוס (בבנייה)" title="תמונת ייחוס (בבנייה)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></button>
+    <button class="btn" id="ibRef" aria-label="תמונת ייחוס" title="תמונת ייחוס"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></button>
   </div>
   <button class="ibzoom" id="ibZoom" aria-label="זום וסיבוב">100%</button>
   <div class="ibbot" id="ibBot">
@@ -361,6 +374,23 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <p class="shnote">גוררים את העיגולים בקצוות כדי לסובב ולמתוח, ואת העיגול הלבן שבאמצע כדי להזיז. קו שמתחילים ליד הסרגל נצמד אליו, וקו שמתחילים רחוק ממנו נשאר חופשי.</p>
       <div class="row"><button class="btn" id="rulReset">איפוס מיקום הסרגל</button></div>
       <p class="shnote" style="margin-top:8px">הסימטריה והסרגל פועלים עם מברשות ומחק, ולא עם שכפול, צורות, בחירות, דלי צבע וטפטפת.</p>
+    </div>
+  </div>
+  <div id="refwin" hidden role="group" aria-label="תמונת ייחוס">
+    <div class="rwbar"><button class="btn" id="rwPick" aria-pressed="false" aria-label="טפטפת על תמונת הייחוס" title="טפטפת: נגיעה בתמונה בוחרת צבע"><svg viewBox="0 0 24 24"><path d="M14 6l4 4M16 4a2.8 2.8 0 014 4l-3 3-4-4zM13 9L4 18v3h3l9-9"/></svg></button><span class="rwgrip" id="rwGrip" aria-hidden="true">תמונת ייחוס</span><button class="btn" id="rwChg" aria-label="החלפת תמונה" title="החלף תמונה"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></button><button class="btn" id="rwX" aria-label="סגור את תמונת הייחוס" title="סגור"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <img id="rwImg" alt="תמונת ייחוס" draggable="false">
+    <div class="rwsize" id="rwSize" aria-label="שינוי גודל"></div>
+  </div>
+  <div class="sheet" id="ibRef2" hidden>
+    <div class="card" role="dialog" aria-label="תמונת ייחוס">
+      <div class="dhead"><strong class="ttl">תמונת ייחוס</strong><button class="btn" id="ibRef2X">סגור</button></div>
+      <p class="shnote">תמונה שמוצגת בחלון קטן מעל הציור, כדי להסתכל עליה בזמן הציור. היא לא נכנסת לציור ולא לייצוא. אפשר להפעיל עליה טפטפת כדי לדגום צבעים.</p>
+      <div class="row"><button class="btn" id="rfGal">מהגלריה</button><button class="btn" id="rfCam">מהמצלמה</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="rfToggle" hidden>הסתר חלון</button></div>
+      <p style="margin-top:12px"><strong>מהתמונות שהוספתי</strong></p>
+      <div id="rfList" class="rflist"></div>
+      <input type="file" id="rfFile" accept="image/*" hidden>
+      <input type="file" id="rfCamIn" accept="image/*" capture="environment" hidden>
     </div>
   </div>
   <div class="sheet" id="ibTools" hidden>
@@ -1615,7 +1645,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='109';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='110';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2143,7 +2173,7 @@ const HELP=[
  {t:'העבודות שלי (שמירה בתוך האפליקציה)',k:['העבודות שלי','איפה העבודה','לא מוצא','אבדה','נעלמה','שמרתי ולא','רשימת עבודות'],a:['בתפריט ← "דף" ← "העבודות שלי" יש רשימה של העבודות שנשמרו בתוך האפליקציה, עם תצוגה מקדימה.','"שמור את העבודה הנוכחית" שומר עם כל השכבות. "פתח" טוען, "מחק" מוחק.','העבודות נשארות במכשיר הזה בלבד. להעברה למכשיר אחר השתמשו ב"שמור עבודה" או "שתף עבודה".']},
  {t:'דגימת צבע מהציור בלחיצה ארוכה',k:['לדגום צבע','בחירת צבע מהציור','טפטפת','לחיצה ארוכה','להעתיק צבע'],a:['לחיצה ארוכה של שתי שניות על נקודה בציור, בלי להזיז את האצבע, הופכת את הצבע שמתחתיה לצבע הנוכחי.','הנקודה שצוירה בזמן הלחיצה מתבטלת. אפשר גם להשתמש במברשת "טפטפת".']},
  {t:'מצבי מיזוג בשכבות',k:['מיזוג','הכפלה','מסך','שכבת-על','blend','multiply','צללים','אורות'],a:['בלוח השכבות, מתחת לרשימה, יש "מצב מיזוג" לשכבה הפעילה: 16 מצבים כמו הכפלה, מסך, שכבת-על ואור רך.','הכפלה מכהה (טוב לצללים), מסך מבהיר (טוב לאורות). המצב נשמר עם הציור ונכלל בשמירה ובייצוא.','"חתוך לשכבה שמתחת": השכבה תוצג רק איפה שיש צבע בשכבה שמתחתיה, וכך אפשר לצבוע בלי לחרוג מהקווים. שום דבר לא נמחק, ואפשר לבטל בלחיצה נוספת.']},
- {t:'פריסה בסגנון ibisPaint',k:['סרגל תחתון','גודל ואטימות','סליידרים','פריסה','כפתורים למטה','ibisPaint'],a:['למעלה: ביטול, שחזור, התפריט המלא, בחירה, זכוכית מגדלת, צורות, סרגל ותמונת ייחוס (שני האחרונים עדיין בבנייה).','למטה: סליידרים של גודל ואטימות עם + ו־ ומספר שאפשר להקליד, ומתחתם מחק או מברשת, בחירת מברשת, תצוגת גודל, צבע, הסתרת הסליידרים, שכבות וחזרה לתפריט הדף.','אפשר לחזור לסרגל הישן: בתפריט המלא, בקטע "דף", לבטל את הסימון "פריסה בסגנון ibisPaint".']},
+ {t:'פריסה בסגנון ibisPaint',k:['סרגל תחתון','גודל ואטימות','סליידרים','פריסה','כפתורים למטה','ibisPaint'],a:['למעלה: ביטול, שחזור, התפריט המלא, בחירה, זכוכית מגדלת, צורות, סרגל ותמונת ייחוס (סרגל וסימטריה, ותמונת ייחוס).','למטה: סליידרים של גודל ואטימות עם + ו־ ומספר שאפשר להקליד, ומתחתם מחק או מברשת, בחירת מברשת, תצוגת גודל, צבע, הסתרת הסליידרים, שכבות וחזרה לתפריט הדף.','אפשר לחזור לסרגל הישן: בתפריט המלא, בקטע "דף", לבטל את הסימון "פריסה בסגנון ibisPaint".']},
  {t:'צילום תמונה',k:['מצלמה','צילום','תמונות שהוספתי','צלם'],a:['בתפריט, ליד "תמונה", יש כפתור "צלם" שפותח את המצלמה. התמונה נשמרת ב"העבודות שלי" תחת "תמונות שהוספתי".','משם לוחצים "הוסף לציור" כדי להכניס אותה לציור, או "מחק" כדי להסיר.']},
  {t:'לבן לשקוף בשכבה',k:['לבן לשקוף','רקע לבן','שקיפות','להסיר רקע','להעלים לבן','רקע שקוף'],a:['בחלון השכבות, "לבן לשקוף" הופך לבן בשכבה הפעילה לשקוף.','הסליידר קובע כמה להסיר: 0 מסיר רק לבן מלא, ובערכים גבוהים מסירים גם אפורים בהירים וצבעים בהירים, ובערך 100 הכול, גם שחור.','הכלי עובד גם על צבעים: צבע בהיר מאוד נעלם מוקדם, וצבע חזק רק בערכים גבוהים. "החל" שומר, ואפשר לבטל עם ביטול.']},
  {t:'יצירת דף צביעה',k:['דף צביעה','דפי צביעה','ליצור ציור','לצייר בשבילי','צביעה לילדים'],a:['בתפריט, בקטע "דף צביעה", כתבו מה לצייר ולחצו "צור". אחרי כמה שניות תופיע תצוגה מקדימה.','"הוסף לציור" יוצר שכבה לצביעה ומעליה שכבת קווים נעולה. "נסה שוב" יוצר גרסה אחרת.','בפעם הראשונה צריך למלא כתובת וקוד בקטע "חיבור לשרת".']},
@@ -2986,7 +3016,65 @@ function toolsBuild(){
 $('#ibToolsX').addEventListener('click',()=>{TB.hidden=true;ibSync();});
 TB.addEventListener('click',e=>{if(e.target===TB){TB.hidden=true;ibSync();}});
 $('#ibMenu').addEventListener('click',()=>{toolsBuild();TB.hidden=false;});
-$('#ibRef').addEventListener('click',()=>soon('תמונת ייחוס','כאן תפתחו תמונה שתוצג לצד הציור, ותוכלו לדגום ממנה צבעים. הכלי עדיין בבנייה ויגיע בגרסה הבאה.'));
+
+// reference image: a small floating window above the drawing (not part of the drawing or export)
+const RW=$('#refwin'),RI=$('#rwImg'),RS=$('#ibRef2');
+let rwBlobUrl='',rwCv=null,rwPick=false,rwHasImg=false;
+const rwSave=()=>{try{localStorage.setItem('refPos',JSON.stringify({x:RW.offsetLeft,y:RW.offsetTop,w:RW.offsetWidth,h:RW.offsetHeight,open:!RW.hidden}));}catch(_){}};
+function rwClamp(){const w=RW.offsetWidth,h=RW.offsetHeight,x=clamp(RW.offsetLeft,0,Math.max(0,innerWidth-w)),y=clamp(RW.offsetTop,0,Math.max(0,innerHeight-h));RW.style.left=x+'px';RW.style.top=y+'px';}
+function rwPlace(x,y,w,h){RW.style.width=w+'px';RW.style.height=h+'px';RW.style.left=x+'px';RW.style.top=y+'px';rwClamp();}
+function rwDefault(){const w=Math.min(190,innerWidth*.5);rwPlace(innerWidth-w-8,(parseFloat(getComputedStyle(document.body).getPropertyValue('--ibt'))||60)+8,w,w*1.1);}
+async function rwSet(blobOrCv,persist){
+  let cv;
+  if(blobOrCv instanceof HTMLCanvasElement)cv=blobOrCv;else cv=await photoCanvas(blobOrCv,2048);
+  rwCv=cv;const blob=await cvBlob(cv,.9);
+  if(rwBlobUrl)URL.revokeObjectURL(rwBlobUrl);rwBlobUrl=URL.createObjectURL(blob);RI.src=rwBlobUrl;rwHasImg=true;
+  if(persist!==false){try{await idbSet('ref:img',blob);}catch(_){}}
+  RW.hidden=false;rwSave();$('#rfToggle').hidden=false;$('#rfToggle').textContent='הסתר חלון';
+}
+// drag by the bar, resize by the corner
+{let d=null;
+  RW.querySelector('.rwbar').addEventListener('pointerdown',e=>{if(e.target.closest('.btn'))return;d={m:'move',id:e.pointerId,x:e.clientX,y:e.clientY,l:RW.offsetLeft,t:RW.offsetTop};try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+  $('#rwSize').addEventListener('pointerdown',e=>{d={m:'size',id:e.pointerId,x:e.clientX,y:e.clientY,w:RW.offsetWidth,h:RW.offsetHeight};try{e.currentTarget.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+  const mv=e=>{if(!d||e.pointerId!==d.id)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(d.m==='move'){RW.style.left=(d.l+dx)+'px';RW.style.top=(d.t+dy)+'px';rwClamp();}
+    else{const rtl=getComputedStyle(RW).direction==='rtl';RW.style.width=clamp(d.w+(rtl?-dx:dx),110,innerWidth-8)+'px';RW.style.height=clamp(d.h+dy,120,innerHeight-60)+'px';}};
+  const up=e=>{if(d&&e.pointerId===d.id){d=null;rwSave();}};
+  for(const el of [RW.querySelector('.rwbar'),$('#rwSize')]){el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);}
+}
+// eyedropper on the reference image
+$('#rwPick').addEventListener('click',()=>{rwPick=!rwPick;RW.classList.toggle('pick',rwPick);press($('#rwPick'),rwPick);});
+RI.addEventListener('pointerdown',e=>{
+  if(!rwPick||!rwCv)return;e.preventDefault();
+  const r=RI.getBoundingClientRect(),iw=rwCv.width,ih=rwCv.height,sc=Math.min(r.width/iw,r.height/ih),dw=iw*sc,dh=ih*sc,ox=r.left+(r.width-dw)/2,oy=r.top+(r.height-dh)/2;
+  const px=Math.floor((e.clientX-ox)/sc),py=Math.floor((e.clientY-oy)/sc);if(px<0||py<0||px>=iw||py>=ih)return;
+  const d=rwCv.getContext('2d').getImageData(px,py,1,1).data,hex='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+  st.clear=false;setColor(hex);syncClr();ibSync();
+});
+$('#rwX').addEventListener('click',()=>{RW.hidden=true;rwSave();$('#rfToggle').textContent='הצג חלון';});
+$('#rwChg').addEventListener('click',()=>{rfOpen();});
+// chooser
+async function rfList(){
+  const box=$('#rfList');box.textContent='';let ms=[];try{ms=await idbPhotoMetas();}catch(_){}
+  ms.sort((a,b)=>(b.at>a.at?1:-1));
+  if(!ms.length){box.textContent='עוד אין תמונות שמורות.';return;}
+  for(const m of ms.slice(0,24)){const b=document.createElement('button');b.type='button';const im=document.createElement('img');im.src=m.thumb||'';im.alt='';b.appendChild(im);
+    b.addEventListener('click',async()=>{try{const bl=await idbGet('photo:'+m.id);if(bl){await rwSet(bl);RS.hidden=true;}}catch(_){}});box.appendChild(b);}
+}
+function rfOpen(){$('#rfToggle').hidden=!rwHasImg;$('#rfToggle').textContent=RW.hidden?'הצג חלון':'הסתר חלון';rfList();RS.hidden=false;}
+$('#ibRef').addEventListener('click',rfOpen);
+$('#ibRef2X').addEventListener('click',()=>{RS.hidden=true;});
+RS.addEventListener('click',e=>{if(e.target===RS)RS.hidden=true;});
+$('#rfGal').addEventListener('click',()=>$('#rfFile').click());
+$('#rfCam').addEventListener('click',()=>$('#rfCamIn').click());
+for(const q of ['#rfFile','#rfCamIn'])$(q).addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{await rwSet(f);RS.hidden=true;}catch(_){hint.textContent='לא הצלחתי לפתוח את התמונה.';hint.hidden=false;}});
+$('#rfToggle').addEventListener('click',()=>{RW.hidden=!RW.hidden;rwSave();$('#rfToggle').textContent=RW.hidden?'הצג חלון':'הסתר חלון';if(!RW.hidden)rwClamp();});
+// restore the last reference image
+(async()=>{try{const bl=await idbGet('ref:img');if(!bl)return;let pos=null;try{pos=JSON.parse(localStorage.getItem('refPos')||'null');}catch(_){}
+  if(pos)rwPlace(pos.x,pos.y,pos.w,pos.h);else rwDefault();
+  await rwSet(bl,false);RW.hidden=pos?!pos.open:false;if(!pos)rwSave();}catch(_){}})();
+if(!localStorage.getItem('refPos'))rwDefault();
+
 const rg=document.getElementById('rulg');let rdrag=null;
 rg.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('[data-h]');if(!h)return;e.stopPropagation();e.preventDefault();try{h.setPointerCapture(e.pointerId);}catch(_){}
   const [px,py]=pos(e);rdrag={k:h.dataset.h,id:e.pointerId,px,py,o:{...RUL}};});
