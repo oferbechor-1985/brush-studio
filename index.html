@@ -1645,7 +1645,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='110';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='111';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -3020,8 +3020,8 @@ $('#ibMenu').addEventListener('click',()=>{toolsBuild();TB.hidden=false;});
 // reference image: a small floating window above the drawing (not part of the drawing or export)
 const RW=$('#refwin'),RI=$('#rwImg'),RS=$('#ibRef2');
 let rwBlobUrl='',rwCv=null,rwPick=false,rwHasImg=false;
-const rwSave=()=>{try{localStorage.setItem('refPos',JSON.stringify({x:RW.offsetLeft,y:RW.offsetTop,w:RW.offsetWidth,h:RW.offsetHeight,open:!RW.hidden}));}catch(_){}};
-function rwClamp(){const w=RW.offsetWidth,h=RW.offsetHeight,x=clamp(RW.offsetLeft,0,Math.max(0,innerWidth-w)),y=clamp(RW.offsetTop,0,Math.max(0,innerHeight-h));RW.style.left=x+'px';RW.style.top=y+'px';}
+const rwSave=()=>{try{localStorage.setItem('refPos',JSON.stringify({x:parseFloat(RW.style.left)||0,y:parseFloat(RW.style.top)||0,w:parseFloat(RW.style.width)||RW.offsetWidth,h:parseFloat(RW.style.height)||RW.offsetHeight,open:!RW.hidden}));}catch(_){}};
+function rwClamp(){const w=parseFloat(RW.style.width)||RW.offsetWidth,h=parseFloat(RW.style.height)||RW.offsetHeight,x=clamp(parseFloat(RW.style.left)||0,0,Math.max(0,innerWidth-w)),y=clamp(parseFloat(RW.style.top)||0,0,Math.max(0,innerHeight-h));RW.style.left=x+'px';RW.style.top=y+'px';}
 function rwPlace(x,y,w,h){RW.style.width=w+'px';RW.style.height=h+'px';RW.style.left=x+'px';RW.style.top=y+'px';rwClamp();}
 function rwDefault(){const w=Math.min(190,innerWidth*.5);rwPlace(innerWidth-w-8,(parseFloat(getComputedStyle(document.body).getPropertyValue('--ibt'))||60)+8,w,w*1.1);}
 async function rwSet(blobOrCv,persist){
