@@ -158,6 +158,8 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 #refwin img{flex:1;min-height:0;width:100%;object-fit:contain;background:#222;display:block;-webkit-user-drag:none;user-select:none}
 #refwin.pick img{cursor:crosshair}
 #refwin .rwsize{position:absolute;bottom:0;inset-inline-end:0;width:30px;height:30px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--muted) 50% 58%,transparent 58% 70%,var(--muted) 70% 78%,transparent 78%)}
+.imgres button{width:calc(33.3% - 4px);height:auto;aspect-ratio:1;position:relative}
+#imgS .card{width:min(560px,100%)}#imgDet img{max-height:42vh;width:100%}#imgDet.busy{opacity:.55;pointer-events:none}
 .rflist{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .rflist button{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 .rflist img{width:100%;height:100%;object-fit:cover}
@@ -385,12 +387,26 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
     <div class="card" role="dialog" aria-label="תמונת ייחוס">
       <div class="dhead"><strong class="ttl">תמונת ייחוס</strong><button class="btn" id="ibRef2X">סגור</button></div>
       <p class="shnote">תמונה שמוצגת בחלון קטן מעל הציור, כדי להסתכל עליה בזמן הציור. היא לא נכנסת לציור ולא לייצוא. אפשר להפעיל עליה טפטפת כדי לדגום צבעים.</p>
-      <div class="row"><button class="btn" id="rfGal">מהגלריה</button><button class="btn" id="rfCam">מהמצלמה</button></div>
+      <div class="row"><button class="btn" id="rfGal">מהגלריה</button><button class="btn" id="rfCam">מהמצלמה</button><button class="btn" id="rfWeb">חיפוש באינטרנט</button></div>
       <div class="row" style="margin-top:8px"><button class="btn" id="rfToggle" hidden>הסתר חלון</button></div>
       <p style="margin-top:12px"><strong>מהתמונות שהוספתי</strong></p>
       <div id="rfList" class="rflist"></div>
       <input type="file" id="rfFile" accept="image/*" hidden>
       <input type="file" id="rfCamIn" accept="image/*" capture="environment" hidden>
+    </div>
+  </div>
+  <div class="sheet" id="imgS" hidden>
+    <div class="card" role="dialog" aria-label="חיפוש תמונות">
+      <div class="dhead"><strong class="ttl">חיפוש תמונות</strong><button class="btn" id="imgSX">סגור</button></div>
+      <form class="row" id="imgForm" style="flex-wrap:nowrap"><input type="search" id="imgQ" placeholder="חפש בעברית, למשל: חתול" enterkeyhint="search" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-size:15px"><button class="btn" type="submit" id="imgGo">חפש</button></form>
+      <p class="shnote" id="imgNote">תמונות חופשיות מ-Wikimedia Commons. את הקרדיט והרישיון אפשר לראות בכל תמונה.</p>
+      <div id="imgRes" class="rflist imgres"></div>
+      <div class="row"><button class="btn" id="imgMore" hidden>עוד תמונות</button></div>
+      <div id="imgDet" hidden>
+        <img id="imgBig" alt="">
+        <p id="imgCred"></p>
+        <div class="row"><button class="btn" id="imgAdd">הוסף לציור</button><button class="btn" id="imgRef">הצג כתמונת ייחוס</button><button class="btn" id="imgBack">חזרה לתוצאות</button></div>
+      </div>
     </div>
   </div>
   <div class="sheet" id="ibTools" hidden>
@@ -648,7 +664,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <div id="wkList"></div>
       <p style="margin-top:14px"><strong>תמונות שהוספתי</strong></p>
       <p class="shnote">תמונות שצולמו באפליקציה נשמרות כאן. אפשר להוסיף אותן לציור בכל עת.</p>
-      <div class="row"><button class="btn" id="camBtn2">צלם תמונה</button></div>
+      <div class="row"><button class="btn" id="camBtn2">צלם תמונה</button><button class="btn" id="webBtn2">חפש תמונה</button></div>
       <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
       <p id="phMsg" class="shnote"></p>
       <div id="phList"></div>
@@ -1645,7 +1661,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='111';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='112';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -3069,6 +3085,68 @@ $('#rfGal').addEventListener('click',()=>$('#rfFile').click());
 $('#rfCam').addEventListener('click',()=>$('#rfCamIn').click());
 for(const q of ['#rfFile','#rfCamIn'])$(q).addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{await rwSet(f);RS.hidden=true;}catch(_){hint.textContent='לא הצלחתי לפתוח את התמונה.';hint.hidden=false;}});
 $('#rfToggle').addEventListener('click',()=>{RW.hidden=!RW.hidden;rwSave();$('#rfToggle').textContent=RW.hidden?'הצג חלון':'הסתר חלון';if(!RW.hidden)rwClamp();});
+
+/* ---------- image search: Wikimedia Commons (free licences), Hebrew words translated through Hebrew Wikipedia ---------- */
+const IS=$('#imgS'),isRes=$('#imgRes'),isNote=$('#imgNote'),isDet=$('#imgDet');
+let isTerms=[],isOff=[],isCur=null,isSeq=0;
+const isStrip=h=>{const d=document.createElement('div');d.innerHTML=h||'';return (d.textContent||'').replace(/\s+/g,' ').trim();};
+async function isApi(host,params){const u=new URL('https://'+host+'/w/api.php');for(const k in params)u.searchParams.set(k,params[k]);u.searchParams.set('format','json');u.searchParams.set('origin','*');const r=await fetch(u);if(!r.ok)throw new Error('http');return r.json();}
+async function isTranslate(q){
+  if(!/[\u0590-\u05FF]/.test(q))return null;
+  try{const j=await isApi('he.wikipedia.org',{action:'query',generator:'search',gsrsearch:q,gsrlimit:1,prop:'langlinks',lllang:'en',redirects:1});
+    const pg=j.query&&Object.values(j.query.pages||{})[0];const t=pg&&pg.langlinks&&pg.langlinks[0]&&(pg.langlinks[0]['*']||pg.langlinks[0].title);return t?t.replace(/\s*\(.*\)\s*$/,''):null;}catch(_){return null;}
+}
+async function isFetch(term,off){
+  const j=await isApi('commons.wikimedia.org',{action:'query',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:6,gsrlimit:24,gsroffset:off,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:240});
+  const out=[];const pages=j.query?Object.values(j.query.pages||{}):[];pages.sort((a,b)=>(a.index||0)-(b.index||0));
+  for(const p of pages){const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!/^image\/(jpeg|png|webp)$/.test(ii.mime)||!ii.thumburl)continue;
+    const m=ii.extmetadata||{};out.push({title:p.title,thumb:ii.thumburl,w:ii.width,h:ii.height,by:isStrip(m.Artist&&m.Artist.value)||'לא ידוע',lic:isStrip(m.LicenseShortName&&m.LicenseShortName.value)||'',page:ii.descriptionurl});}
+  return {items:out,next:j.continue?j.continue.gsroffset:null};
+}
+function isShow(it){
+  const b=document.createElement('button');b.type='button';const im=document.createElement('img');im.src=it.thumb;im.alt='';im.loading='lazy';b.appendChild(im);
+  b.addEventListener('click',()=>isOpen(it));isRes.appendChild(b);
+}
+async function isSearch(more){
+  const q=$('#imgQ').value.trim();if(!q)return;const my=++isSeq;
+  if(!more){isRes.textContent='';isTerms=[];isOff=[];$('#imgMore').hidden=true;isDet.hidden=true;isNote.textContent='מחפש…';
+    const en=await isTranslate(q);if(my!==isSeq)return;isTerms=en&&en.toLowerCase()!==q.toLowerCase()?[en,q]:[q];isOff=isTerms.map(()=>0);}
+  const seen=new Set([...isRes.querySelectorAll('img')].map(i=>i.src));let added=0,fail=0;
+  try{
+    const rs=await Promise.all(isTerms.map((t,i)=>isOff[i]===null?{items:[],next:null}:isFetch(t,isOff[i]).catch(()=>{fail++;return {items:[],next:null};})));
+    if(my!==isSeq)return;
+    const lists=rs.map((r,i)=>{isOff[i]=r.next;return r.items;});
+    for(let k=0;k<30;k++)for(const l of lists)if(l[k]&&!seen.has(l[k].thumb)){seen.add(l[k].thumb);isShow(l[k]);added++;}
+  }catch(_){fail=9;}
+  if(!isRes.children.length)isNote.textContent=fail?'החיפוש לא הצליח. בדוק את החיבור לאינטרנט ונסה שוב.':'לא נמצאו תמונות. נסה מילה אחרת או מילה כללית יותר.';
+  else isNote.textContent=(isTerms.length>1?'מחפש גם: '+isTerms[0]+'. ':'')+'תמונות חופשיות מ-Wikimedia Commons.';
+  $('#imgMore').hidden=!isOff.some(o=>o!==null)||!added;
+}
+async function isFull(it){
+  const j=await isApi('commons.wikimedia.org',{action:'query',titles:it.title,prop:'imageinfo',iiprop:'url',iiurlwidth:2048});
+  const ii=Object.values(j.query.pages)[0].imageinfo[0];const r=await fetch(ii.thumburl||ii.url);if(!r.ok)throw new Error('http');return r.blob();
+}
+function isOpen(it){isCur=it;isDet.hidden=false;isDet.classList.remove('busy');$('#imgBig').src=it.thumb;$('#imgCred').textContent='יוצר: '+it.by+(it.lic?' · רישיון: '+it.lic:'');isRes.hidden=true;$('#imgMore').hidden=true;$('#imgForm').hidden=true;}
+function isBack(){isDet.hidden=true;isRes.hidden=false;$('#imgForm').hidden=false;$('#imgMore').hidden=!isOff.some(o=>o!==null);}
+async function isUse(kind){
+  if(!isCur||isDet.classList.contains('busy'))return;isDet.classList.add('busy');const note=$('#imgCred'),old=note.textContent;note.textContent='מוריד את התמונה…';
+  try{const bl=await isFull(isCur);
+    if(kind==='ref'){await rwSet(bl);IS.hidden=true;RS.hidden=true;}
+    else{const cv=await photoCanvas(bl,4096);IS.hidden=true;RS.hidden=true;wk.hidden=true;setDrawer(false);enterFrame('image',cv);}
+    note.textContent=old;
+  }catch(_){note.textContent='לא הצלחתי להוריד את התמונה. נסה שוב או בחר תמונה אחרת.';}
+  isDet.classList.remove('busy');
+}
+function isOpenSheet(){IS.hidden=false;isBack();setTimeout(()=>{try{$('#imgQ').focus();}catch(_){}},50);}
+$('#imgForm').addEventListener('submit',e=>{e.preventDefault();isSearch(false);});
+$('#imgMore').addEventListener('click',()=>isSearch(true));
+$('#imgBack').addEventListener('click',isBack);
+$('#imgAdd').addEventListener('click',()=>isUse('draw'));
+$('#imgRef').addEventListener('click',()=>isUse('ref'));
+$('#imgSX').addEventListener('click',()=>{IS.hidden=true;});
+IS.addEventListener('click',e=>{if(e.target===IS)IS.hidden=true;});
+$('#rfWeb').addEventListener('click',isOpenSheet);
+$('#webBtn2').addEventListener('click',isOpenSheet);
 // restore the last reference image
 (async()=>{try{const bl=await idbGet('ref:img');if(!bl)return;let pos=null;try{pos=JSON.parse(localStorage.getItem('refPos')||'null');}catch(_){}
   if(pos)rwPlace(pos.x,pos.y,pos.w,pos.h);else rwDefault();
