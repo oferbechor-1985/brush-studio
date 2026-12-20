@@ -158,7 +158,9 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 #refwin img{flex:1;min-height:0;width:100%;object-fit:contain;background:#222;display:block;-webkit-user-drag:none;user-select:none}
 #refwin.pick img{cursor:crosshair}
 #refwin .rwsize{position:absolute;bottom:0;inset-inline-end:0;width:30px;height:30px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--muted) 50% 58%,transparent 58% 70%,var(--muted) 70% 78%,transparent 78%)}
-.imgres button{width:calc(33.3% - 4px);height:auto;aspect-ratio:1;position:relative}
+.imgres{--imgn:3}.rflist.imgres button{width:calc(100% / var(--imgn) - 6px);height:auto;aspect-ratio:1;position:relative}
+.rflist.imgres.one button{aspect-ratio:auto;border-radius:10px}.rflist.imgres.one img{height:auto;max-height:60vh;object-fit:contain;background:var(--bg)}
+.imgsz{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.imgsz .btn{min-width:40px;padding:4px 10px}
 #imgS .card{width:min(560px,100%)}#imgDet img{max-height:42vh;width:100%}#imgDet.busy{opacity:.55;pointer-events:none}
 .lqbar{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px}
 .lqbar button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:48px;padding:4px 2px;font:500 10px var(--f-ui,inherit);background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;cursor:pointer}
@@ -404,6 +406,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <div class="dhead"><strong class="ttl">חיפוש תמונות</strong><button class="btn" id="imgSX">סגור</button></div>
       <form class="row" id="imgForm" style="flex-wrap:nowrap"><input type="search" id="imgQ" placeholder="חפש בעברית, למשל: חתול" enterkeyhint="search" style="flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-size:15px"><button class="btn" type="submit" id="imgGo">חפש</button></form>
       <p class="shnote" id="imgNote">תמונות חופשיות מ-Wikimedia Commons. את הקרדיט והרישיון אפשר לראות בכל תמונה.</p>
+      <div class="imgsz" id="imgSz"><span>גודל התמונות</span><button class="btn" id="imgSm" aria-label="תמונות קטנות יותר">−</button><button class="btn" id="imgLg" aria-label="תמונות גדולות יותר">+</button></div>
       <div id="imgRes" class="rflist imgres"></div>
       <div class="row"><button class="btn" id="imgMore" hidden>עוד תמונות</button></div>
       <div id="imgDet" hidden>
@@ -1183,7 +1186,7 @@ document.querySelectorAll('.dsec,.dsub').forEach(d=>{
   d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(_){}});
 });
 let sel=null,selUrl='',selMode='new',polyPts=[];const sbar=$('#sbar'),sTxt=$('#sTxt');
-const LQ={mode:'push',orig:null,origL:null};
+const LQ={mode:'push',orig:null,origL:null,dx:null,dy:null,w:0,h:0};
 let framing=null,lastDrawBrush=BR[0],cloneSrc=null,cloneOff=null,cloneArm=false;
 const pill=$('#pill'),pillTxt=$('#pillTxt'),pillBtn=$('#pillBtn'),cmark=$('#cmark'),loupe=$('#loupe');
 function moveMark(x,y){cloneSrc&&(cmark.hidden=false);Object.assign(cmark.style,{left:x+'px',top:y+'px',width:st.size+'px',height:st.size+'px'});}
@@ -1390,8 +1393,8 @@ let dirty=false;try{dirty=localStorage.getItem('dirty')==='1';}catch(_){}
 let projCache=null,projWarm=0;
 function setDirty(v){if(v)projCache=null;dirty=v;try{localStorage.setItem('dirty',v?'1':'0');}catch(_){}}
 function pushHist(e){setDirty(true);hist.length=hi;hist.push(e);if(hist.length>60)hist.shift();hi=hist.length;syncBtns();scheduleSave();}
-function undo(){if(tfOn){tfCancel();return;}if(wtOn){wtCancel();return;}if(hi<=0)return;exitFrame();let g;do{const e=hist[--hi];g=e.g;if(e.resize)unResize(e);else if(e.layerOp)layerUndo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.before,e.x,e.y);sctx.putImageData(e.before,e.x,e.y);}}while(g&&hi>0&&hist[hi-1].g===g);syncBtns();scheduleSave();}
-function redo(){if(tfOn||wtOn)return;if(hi>=hist.length)return;exitFrame();let g;do{const e=hist[hi++];g=e.g;if(e.resize)doResize(e.l,e.t,e.r,e.b,false);else if(e.layerOp)layerRedo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.after,e.x,e.y);sctx.putImageData(e.after,e.x,e.y);}}while(g&&hi<hist.length&&hist[hi].g===g);syncBtns();scheduleSave();}
+function undo(){LQ.orig=null;if(tfOn){tfCancel();return;}if(wtOn){wtCancel();return;}if(hi<=0)return;exitFrame();let g;do{const e=hist[--hi];g=e.g;if(e.resize)unResize(e);else if(e.layerOp)layerUndo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.before,e.x,e.y);sctx.putImageData(e.before,e.x,e.y);}}while(g&&hi>0&&hist[hi-1].g===g);syncBtns();scheduleSave();}
+function redo(){LQ.orig=null;if(tfOn||wtOn)return;if(hi>=hist.length)return;exitFrame();let g;do{const e=hist[hi++];g=e.g;if(e.resize)doResize(e.l,e.t,e.r,e.b,false);else if(e.layerOp)layerRedo(e);else if(layers.includes(e.layer)){if(e.layer!==active)setActive(e.layer);mctx.putImageData(e.after,e.x,e.y);sctx.putImageData(e.after,e.x,e.y);}}while(g&&hi<hist.length&&hist[hi].g===g);syncBtns();scheduleSave();}
 undoBtn.addEventListener('click',undo);redoBtn.addEventListener('click',redo);
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}});
 
@@ -1465,7 +1468,7 @@ function softenLive(box,size){
 }
 function cancelStroke(){
   if(!act)return;const a=act;act=null;
-  if(a.liq){clearInterval(a.lqT);mctx.save();mctx.setTransform(1,0,0,1,0,0);mctx.globalAlpha=1;mctx.globalCompositeOperation='source-copy';mctx.drawImage(shadow,0,0);mctx.restore();return;}
+  if(a.liq){clearInterval(a.lqT);LQ.orig=null;mctx.save();mctx.setTransform(1,0,0,1,0,0);mctx.globalAlpha=1;mctx.globalCompositeOperation='source-copy';mctx.drawImage(shadow,0,0);mctx.restore();return;}
   if(a.pick){loupe.hidden=true;return;}
   if(a.selTool){renderSel();return;}
   if(a.fill)return;
@@ -1582,9 +1585,10 @@ stage.addEventListener('pointermove',e=>{
     b.addEventListener('click',()=>{LQ.mode=k;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));});bar.appendChild(b);}}
 function lqStart(e,x,y){
   try{stage.setPointerCapture(e.pointerId);}catch(_){}
-  if(!LQ.orig||LQ.origL!==active||LQ.orig.width!==main.width||LQ.orig.height!==main.height){const c=document.createElement('canvas');c.width=main.width;c.height=main.height;c.getContext('2d').drawImage(main,0,0);LQ.orig=c;LQ.origL=active;}
+  const W2=main.width,H2=main.height;
+  if(!LQ.orig||LQ.origL!==active||LQ.w!==W2||LQ.h!==H2){LQ.orig=mctx.getImageData(0,0,W2,H2);LQ.dx=new Int16Array(W2*H2);LQ.dy=new Int16Array(W2*H2);LQ.origL=active;LQ.w=W2;LQ.h=H2;}
   act={id:e.pointerId,type:e.pointerType,liq:true,x,y,lx:x,ly:y,box:null};
-  clearInterval(act.lqT);act.lqT=setInterval(()=>{if(act&&act.liq&&LQ.mode!=='push')lqStep(act.x*DPR,act.y*DPR,0,0);},45);
+  act.lqT=setInterval(()=>{if(act&&act.liq&&LQ.mode!=='push')lqStep(act.x*DPR,act.y*DPR,0,0);},45);
   if(LQ.mode!=='push')lqStep(x*DPR,y*DPR,0,0);
 }
 function lqMove(x,y){
@@ -1594,33 +1598,40 @@ function lqMove(x,y){
   for(let i=1;i<=n;i++){const px=(a.lx+(x-a.lx)*i/n)*DPR,py=(a.ly+(y-a.ly)*i/n)*DPR;lqStep(px,py,dx/n,dy/n);}
   a.lx=x;a.ly=y;
 }
+/* The picture is always the untouched original sampled through a displacement field (stored in 1/16 px).
+   Pushing, bloating, pinching and swirling add to the field; the restore pen shrinks it back, so it reverses the warp step by step. */
+const LQS=16;
 function lqStep(cx,cy,mx,my){
   const a=act;if(!a||!a.liq)return;
-  const R=Math.min(Math.max(4,st.size*DPR/2),320),x0=Math.max(0,Math.floor(cx-R)),y0=Math.max(0,Math.floor(cy-R)),x1=Math.min(main.width,Math.ceil(cx+R)),y1=Math.min(main.height,Math.ceil(cy+R)),w=x1-x0,h=y1-y0;
+  const FW=LQ.w,FH=LQ.h,FX=LQ.dx,FY=LQ.dy,O=LQ.orig.data;
+  const R=Math.min(Math.max(4,st.size*DPR/2),320),x0=Math.max(0,Math.floor(cx-R)),y0=Math.max(0,Math.floor(cy-R)),x1=Math.min(FW,Math.ceil(cx+R)),y1=Math.min(FH,Math.ceil(cy+R)),w=x1-x0,h=y1-y0;
   if(w<2||h<2)return;
-  const k=.25+.75*st.opacity,src=mctx.getImageData(x0,y0,w,h),sd=src.data,dst=new ImageData(new Uint8ClampedArray(sd),w,h),dd=dst.data,mode=LQ.mode;
-  let od=null;if(mode==='restore')od=LQ.orig.getContext('2d').getImageData(x0,y0,w,h).data;
-  const R2=R*R;
+  const k=.25+.75*st.opacity,mode=LQ.mode,R2=R*R,img=mctx.getImageData(x0,y0,w,h),id=img.data;
+  const nx=new Int16Array(w*h),ny=new Int16Array(w*h);
+  const fsamp=(F,sx,sy)=>{sx=Math.min(FW-1.001,Math.max(0,sx-.5));sy=Math.min(FH-1.001,Math.max(0,sy-.5));const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,o=iy*FW+ix;return (F[o]*(1-fx)+F[o+1]*fx)*(1-fy)+(F[o+FW]*(1-fx)+F[o+FW+1]*fx)*fy;};
   for(let j=0;j<h;j++){const py=y0+j+.5,ry=py-cy;for(let i=0;i<w;i++){
-    const px=x0+i+.5,rx=px-cx,q=(rx*rx+ry*ry)/R2;if(q>=1)continue;const f=(1-q)*(1-q)*k,o=(j*w+i)*4;
-    if(mode==='restore'){const g=f*.35,a0=sd[o+3]/255,a1=od[o+3]/255,aa=a0+(a1-a0)*g;
-      if(aa<=0){dd[o+3]=0;continue;}
-      for(let c=0;c<3;c++)dd[o+c]=(sd[o+c]*a0*(1-g)+od[o+c]*a1*g)/aa;dd[o+3]=aa*255;continue;}
+    const px=x0+i+.5,rx=px-cx,q=(rx*rx+ry*ry)/R2,fi=(y0+j)*FW+x0+i,li=j*w+i;
+    if(q>=1){nx[li]=FX[fi];ny[li]=FY[fi];continue;}
+    const f=(1-q)*(1-q)*k;
+    if(mode==='restore'){const s=1-Math.min(.9,f*.35);nx[li]=FX[fi]*s;ny[li]=FY[fi]*s;continue;}
     let sx,sy;
     if(mode==='push'){sx=px-mx*f;sy=py-my*f;}
     else if(mode==='bloat'){const s=1-.16*f;sx=cx+rx*s;sy=cy+ry*s;}
     else if(mode==='pinch'){const s=1+.16*f;sx=cx+rx*s;sy=cy+ry*s;}
     else{const an=.22*f,cs=Math.cos(an),sn=Math.sin(an);sx=cx+rx*cs-ry*sn;sy=cy+rx*sn+ry*cs;}
-    // bilinear sample (premultiplied) from the box, edges clamped
-    sx=Math.min(w-1.001,Math.max(0,sx-x0-.5));sy=Math.min(h-1.001,Math.max(0,sy-y0-.5));
-    const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,o00=(iy*w+ix)*4,o10=o00+4,o01=o00+w*4,o11=o01+4;
-    const w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy;
-    const A=sd[o00+3]*w00+sd[o10+3]*w10+sd[o01+3]*w01+sd[o11+3]*w11;
-    if(A<=.5){dd[o+3]=0;continue;}
-    for(let c=0;c<3;c++)dd[o+c]=(sd[o00+c]*sd[o00+3]*w00+sd[o10+c]*sd[o10+3]*w10+sd[o01+c]*sd[o01+3]*w01+sd[o11+c]*sd[o11+3]*w11)/A;
-    dd[o+3]=A;
+    nx[li]=Math.max(-32000,Math.min(32000,Math.round((sx-px)*LQS+fsamp(FX,sx,sy))));
+    ny[li]=Math.max(-32000,Math.min(32000,Math.round((sy-py)*LQS+fsamp(FY,sx,sy))));
   }}
-  mctx.putImageData(dst,x0,y0);
+  for(let j=0;j<h;j++){const py=y0+j+.5;for(let i=0;i<w;i++){
+    const px=x0+i+.5,rx=px-cx,ry=py-cy;if(rx*rx+ry*ry>=R2)continue;
+    const li=j*w+i,fi=(y0+j)*FW+x0+i;FX[fi]=nx[li];FY[fi]=ny[li];
+    // picture pixel = original sampled at (position + field), bilinear, premultiplied, transparent outside the page
+    const sx=px+nx[li]/LQS-.5,sy=py+ny[li]/LQS-.5,ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
+    let A=0,r=0,g=0,bl=0;
+    for(let t=0;t<4;t++){const qx=ix+(t&1),qy=iy+(t>>1);if(qx<0||qy<0||qx>=FW||qy>=FH)continue;const wt=((t&1)?fx:1-fx)*((t>>1)?fy:1-fy),o=(qy*FW+qx)*4,al=O[o+3]*wt;A+=al;r+=O[o]*al;g+=O[o+1]*al;bl+=O[o+2]*al;}
+    const o2=li*4;if(A<=.5){id[o2+3]=0;continue;}id[o2]=r/A;id[o2+1]=g/A;id[o2+2]=bl/A;id[o2+3]=A;
+  }}
+  mctx.putImageData(img,x0,y0);
   const b=a.box,bx=[x0/DPR-1,y0/DPR-1,x1/DPR+1,y1/DPR+1];
   a.box=b?[Math.min(b[0],bx[0]),Math.min(b[1],bx[1]),Math.max(b[2],bx[2]),Math.max(b[3],bx[3])]:bx;
   if(sel)enforceSel(bx);
@@ -1721,7 +1732,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='113';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='114';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -3158,7 +3169,7 @@ async function isTranslate(q){
     const pg=j.query&&Object.values(j.query.pages||{})[0];const t=pg&&pg.langlinks&&pg.langlinks[0]&&(pg.langlinks[0]['*']||pg.langlinks[0].title);return t?t.replace(/\s*\(.*\)\s*$/,''):null;}catch(_){return null;}
 }
 async function isFetch(term,off){
-  const j=await isApi('commons.wikimedia.org',{action:'query',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:6,gsrlimit:24,gsroffset:off,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:240});
+  const j=await isApi('commons.wikimedia.org',{action:'query',generator:'search',gsrsearch:term+' filetype:bitmap',gsrnamespace:6,gsrlimit:24,gsroffset:off,prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:640});
   const out=[];const pages=j.query?Object.values(j.query.pages||{}):[];pages.sort((a,b)=>(a.index||0)-(b.index||0));
   for(const p of pages){const ii=p.imageinfo&&p.imageinfo[0];if(!ii||!/^image\/(jpeg|png|webp)$/.test(ii.mime)||!ii.thumburl)continue;
     const m=ii.extmetadata||{};out.push({title:p.title,thumb:ii.thumburl,w:ii.width,h:ii.height,by:isStrip(m.Artist&&m.Artist.value)||'לא ידוע',lic:isStrip(m.LicenseShortName&&m.LicenseShortName.value)||'',page:ii.descriptionurl});}
@@ -3187,8 +3198,8 @@ async function isFull(it){
   const j=await isApi('commons.wikimedia.org',{action:'query',titles:it.title,prop:'imageinfo',iiprop:'url',iiurlwidth:2048});
   const ii=Object.values(j.query.pages)[0].imageinfo[0];const r=await fetch(ii.thumburl||ii.url);if(!r.ok)throw new Error('http');return r.blob();
 }
-function isOpen(it){isCur=it;isDet.hidden=false;isDet.classList.remove('busy');$('#imgBig').src=it.thumb;$('#imgCred').textContent='יוצר: '+it.by+(it.lic?' · רישיון: '+it.lic:'');isRes.hidden=true;$('#imgMore').hidden=true;$('#imgForm').hidden=true;}
-function isBack(){isDet.hidden=true;isRes.hidden=false;$('#imgForm').hidden=false;$('#imgMore').hidden=!isOff.some(o=>o!==null);}
+function isOpen(it){isCur=it;isDet.hidden=false;isDet.classList.remove('busy');$('#imgBig').src=it.thumb;$('#imgCred').textContent='יוצר: '+it.by+(it.lic?' · רישיון: '+it.lic:'');isRes.hidden=true;$('#imgMore').hidden=true;$('#imgForm').hidden=true;$('#imgSz').hidden=true;}
+function isBack(){isDet.hidden=true;isRes.hidden=false;$('#imgSz').hidden=false;$('#imgForm').hidden=false;$('#imgMore').hidden=!isOff.some(o=>o!==null);}
 async function isUse(kind){
   if(!isCur||isDet.classList.contains('busy'))return;isDet.classList.add('busy');const note=$('#imgCred'),old=note.textContent;note.textContent='מוריד את התמונה…';
   try{const bl=await isFull(isCur);
@@ -3204,6 +3215,9 @@ $('#imgMore').addEventListener('click',()=>isSearch(true));
 $('#imgBack').addEventListener('click',isBack);
 $('#imgAdd').addEventListener('click',()=>isUse('draw'));
 $('#imgRef').addEventListener('click',()=>isUse('ref'));
+let isLv=3;try{isLv=+localStorage.getItem('imgLv')||3;}catch(_){}
+function isLevel(n){isLv=Math.max(1,Math.min(4,n));isRes.style.setProperty('--imgn',isLv);isRes.classList.toggle('one',isLv===1);$('#imgSm').disabled=isLv>=4;$('#imgLg').disabled=isLv<=1;try{localStorage.setItem('imgLv',isLv);}catch(_){}}
+$('#imgSm').addEventListener('click',()=>isLevel(isLv+1));$('#imgLg').addEventListener('click',()=>isLevel(isLv-1));isLevel(isLv);
 $('#imgSX').addEventListener('click',()=>{IS.hidden=true;});
 IS.addEventListener('click',e=>{if(e.target===IS)IS.hidden=true;});
 $('#rfWeb').addEventListener('click',isOpenSheet);
