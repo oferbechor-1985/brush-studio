@@ -160,6 +160,10 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 #refwin .rwsize{position:absolute;bottom:0;inset-inline-end:0;width:30px;height:30px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--muted) 50% 58%,transparent 58% 70%,var(--muted) 70% 78%,transparent 78%)}
 .imgres button{width:calc(33.3% - 4px);height:auto;aspect-ratio:1;position:relative}
 #imgS .card{width:min(560px,100%)}#imgDet img{max-height:42vh;width:100%}#imgDet.busy{opacity:.55;pointer-events:none}
+.lqbar{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px}
+.lqbar button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:48px;padding:4px 2px;font:500 10px var(--f-ui,inherit);background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;cursor:pointer}
+.lqbar button[aria-pressed=true]{background:var(--accent,#3a7);color:#fff}
+.lqbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rflist{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .rflist button{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
 .rflist img{width:100%;height:100%;object-fit:cover}
@@ -409,6 +413,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       </div>
     </div>
   </div>
+  <div class="lqbar" id="lqBar" hidden role="group" aria-label="מצב עט ממס"></div>
   <div class="sheet" id="ibTools" hidden>
     <div class="card" role="dialog" aria-label="כלים">
       <div class="dhead"><strong class="ttl">כלים</strong><button class="btn" id="ibToolsX" aria-label="סגור">סגור</button></div>
@@ -845,6 +850,7 @@ const BR=[
  {id:'smudge',name:'מריחה',size:36,pv:20,sp:.02,smudge:true,noPv:true,dab(){}},
  {id:'shape',name:'צורות',size:6,pv:6,sp:1,shape:true,noPv:true,dab(){}},
  {id:'fill',name:'דלי צבע',size:1,pv:1,fill:true,noPv:true,dab(){}},
+ {id:'liquify',name:'עט ממס',size:90,pv:40,liq:true,noPv:true,dab(){}},
  {id:'blur',name:'טשטוש',size:40,pv:20,sp:.1,fx:'blur',noPv:true,dab(){}},
  {id:'sharpen',name:'חדות',size:40,pv:20,sp:.1,fx:'sharpen',noPv:true,dab(){}},
  {id:'burn',name:'הכהיה',size:40,pv:20,sp:.08,noPv:true,fd:true,
@@ -1177,6 +1183,7 @@ document.querySelectorAll('.dsec,.dsub').forEach(d=>{
   d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(_){}});
 });
 let sel=null,selUrl='',selMode='new',polyPts=[];const sbar=$('#sbar'),sTxt=$('#sTxt');
+const LQ={mode:'push',orig:null,origL:null};
 let framing=null,lastDrawBrush=BR[0],cloneSrc=null,cloneOff=null,cloneArm=false;
 const pill=$('#pill'),pillTxt=$('#pillTxt'),pillBtn=$('#pillBtn'),cmark=$('#cmark'),loupe=$('#loupe');
 function moveMark(x,y){cloneSrc&&(cmark.hidden=false);Object.assign(cmark.style,{left:x+'px',top:y+'px',width:st.size+'px',height:st.size+'px'});}
@@ -1272,7 +1279,7 @@ function fadeOk(b){return !!(b.fd||b.smudge||b.fx||(b.layered&&!b.soften)||b.adv
 function fadePx(b){return fadeOk(b)&&(b.layered||b.shape)?st.fade/100*st.size*.35*(b.mul||1):0;}
 function selectBrush(b){
   if(b.sel==='brush'&&selMode==='new')selMode='add';
-  cur=b;$('#fadeCtl').hidden=!fadeOk(b);$('#advCtl').hidden=!(b.adv||b.adv2);if(!b.pick)lastDrawBrush=b;
+  cur=b;$('#lqBar').hidden=!b.liq;if(!b.liq){LQ.orig=null;LQ.origL=null;}$('#fadeCtl').hidden=!fadeOk(b);$('#advCtl').hidden=!(b.adv||b.adv2);if(!b.pick)lastDrawBrush=b;
   BR.forEach(x=>x.el.setAttribute('aria-pressed',x===b?'true':'false'));st.size=b.size;setSizeUI(b.size);
   if(b.pick||b.clone||b.sel)setDrawer(false);
   if(!b.sel||b.sel!=='poly')cancelPoly();
@@ -1458,6 +1465,7 @@ function softenLive(box,size){
 }
 function cancelStroke(){
   if(!act)return;const a=act;act=null;
+  if(a.liq){clearInterval(a.lqT);mctx.save();mctx.setTransform(1,0,0,1,0,0);mctx.globalAlpha=1;mctx.globalCompositeOperation='source-copy';mctx.drawImage(shadow,0,0);mctx.restore();return;}
   if(a.pick){loupe.hidden=true;return;}
   if(a.selTool){renderSel();return;}
   if(a.fill)return;
@@ -1509,6 +1517,7 @@ stage.addEventListener('pointerdown',e=>{
   if(active.locked&&!b.pick&&!b.sel){hint.textContent='השכבה הפעילה נעולה. בטלו את הנעילה בלוח השכבות כדי לצייר.';hint.hidden=false;dead.add(e.pointerId);return;}
   try{stage.setPointerCapture(e.pointerId);}catch(_){}
   resetClear();hideHint();
+  if(b.liq){lqStart(e,x,y);return;}
   if(b.fill){act={id:e.pointerId,type:e.pointerType,fill:true,x,y,cx:e.clientX,cy:e.clientY,moved:false};return;}
   if(b.shape){act={id:e.pointerId,type:e.pointerType,shape:true,x0:x,y0:y,x,y,moved:false};lctx.clearRect(0,0,W,H);return;}
   if(b.sel){
@@ -1547,6 +1556,7 @@ stage.addEventListener('pointermove',e=>{
   }
   if(pan){if(e.pointerId===pan.id){vx=pan.vx+(e.clientX-pan.x);vy=pan.vy+(e.clientY-pan.y);applyView();}return;}
   if(!act||e.pointerId!==act.id)return;
+  if(act.liq){for(const ev of (e.getCoalescedEvents?e.getCoalescedEvents():[e])){const [x,y]=pos(ev);lqMove(x,y);}return;}
   if(act.pick){pickAt(e);return;}
   if(act.selTool){
     if(act.tap){if(Math.hypot(e.clientX-act.cx,e.clientY-act.cy)>12)act.moved=true;return;}
@@ -1566,6 +1576,55 @@ stage.addEventListener('pointermove',e=>{
   if(act.b.erase)eraseSync(act.stroke.takeBox());
   else if(sel&&!act.b.layered)enforceSel(act.stroke.takeBox()); // keeps the paint inside the selection while drawing
 });
+/* ---------- liquify pen (עט ממס): push, pinch, bloat, swirl and a restore pen, on the active layer ---------- */
+{const M=[['push','דחיפה','<path d="M4 12h12M12 7l5 5-5 5"/>'],['pinch','כיווץ','<path d="M6 4h12M6 20h12M7 4c0 5 5 5 5 8s-5 3-5 8M17 4c0 5-5 5-5 8s5 3 5 8"/>'],['bloat','ניפוח','<path d="M12 4c3 0 3 3 6 3s3 3 0 5 0 5-3 5-3 3-6 3-3-3-6-3-3-3 0-5-1-5 3-5 3-3 6-3z"/>'],['swirl','סלסול','<path d="M4 14c3-6 5 4 8-2s5 4 8-2"/>'],['restore','ביטול','<path d="M7 21l-4-4a2 2 0 010-3L13 4a2 2 0 013 0l5 5a2 2 0 010 3L12 21z"/><path d="M8 11l6 6"/>']];
+  const bar=$('#lqBar');for(const [k,n,ic] of M){const b=document.createElement('button');b.type='button';b.dataset.m=k;b.innerHTML='<svg viewBox="0 0 24 24">'+ic+'</svg><span>'+n+'</span>';b.setAttribute('aria-pressed',k===LQ.mode?'true':'false');
+    b.addEventListener('click',()=>{LQ.mode=k;bar.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));});bar.appendChild(b);}}
+function lqStart(e,x,y){
+  try{stage.setPointerCapture(e.pointerId);}catch(_){}
+  if(!LQ.orig||LQ.origL!==active||LQ.orig.width!==main.width||LQ.orig.height!==main.height){const c=document.createElement('canvas');c.width=main.width;c.height=main.height;c.getContext('2d').drawImage(main,0,0);LQ.orig=c;LQ.origL=active;}
+  act={id:e.pointerId,type:e.pointerType,liq:true,x,y,lx:x,ly:y,box:null};
+  clearInterval(act.lqT);act.lqT=setInterval(()=>{if(act&&act.liq&&LQ.mode!=='push')lqStep(act.x*DPR,act.y*DPR,0,0);},45);
+  if(LQ.mode!=='push')lqStep(x*DPR,y*DPR,0,0);
+}
+function lqMove(x,y){
+  const a=act,R=Math.max(4,st.size*DPR/2),gap=Math.max(2,R*.07);
+  a.x=x;a.y=y;const dx=(x-a.lx)*DPR,dy=(y-a.ly)*DPR,d=Math.hypot(dx,dy);
+  if(d<gap)return;const n=Math.max(1,Math.floor(d/gap));
+  for(let i=1;i<=n;i++){const px=(a.lx+(x-a.lx)*i/n)*DPR,py=(a.ly+(y-a.ly)*i/n)*DPR;lqStep(px,py,dx/n,dy/n);}
+  a.lx=x;a.ly=y;
+}
+function lqStep(cx,cy,mx,my){
+  const a=act;if(!a||!a.liq)return;
+  const R=Math.min(Math.max(4,st.size*DPR/2),320),x0=Math.max(0,Math.floor(cx-R)),y0=Math.max(0,Math.floor(cy-R)),x1=Math.min(main.width,Math.ceil(cx+R)),y1=Math.min(main.height,Math.ceil(cy+R)),w=x1-x0,h=y1-y0;
+  if(w<2||h<2)return;
+  const k=.25+.75*st.opacity,src=mctx.getImageData(x0,y0,w,h),sd=src.data,dst=new ImageData(new Uint8ClampedArray(sd),w,h),dd=dst.data,mode=LQ.mode;
+  let od=null;if(mode==='restore')od=LQ.orig.getContext('2d').getImageData(x0,y0,w,h).data;
+  const R2=R*R;
+  for(let j=0;j<h;j++){const py=y0+j+.5,ry=py-cy;for(let i=0;i<w;i++){
+    const px=x0+i+.5,rx=px-cx,q=(rx*rx+ry*ry)/R2;if(q>=1)continue;const f=(1-q)*(1-q)*k,o=(j*w+i)*4;
+    if(mode==='restore'){const g=f*.35,a0=sd[o+3]/255,a1=od[o+3]/255,aa=a0+(a1-a0)*g;
+      if(aa<=0){dd[o+3]=0;continue;}
+      for(let c=0;c<3;c++)dd[o+c]=(sd[o+c]*a0*(1-g)+od[o+c]*a1*g)/aa;dd[o+3]=aa*255;continue;}
+    let sx,sy;
+    if(mode==='push'){sx=px-mx*f;sy=py-my*f;}
+    else if(mode==='bloat'){const s=1-.16*f;sx=cx+rx*s;sy=cy+ry*s;}
+    else if(mode==='pinch'){const s=1+.16*f;sx=cx+rx*s;sy=cy+ry*s;}
+    else{const an=.22*f,cs=Math.cos(an),sn=Math.sin(an);sx=cx+rx*cs-ry*sn;sy=cy+rx*sn+ry*cs;}
+    // bilinear sample (premultiplied) from the box, edges clamped
+    sx=Math.min(w-1.001,Math.max(0,sx-x0-.5));sy=Math.min(h-1.001,Math.max(0,sy-y0-.5));
+    const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,o00=(iy*w+ix)*4,o10=o00+4,o01=o00+w*4,o11=o01+4;
+    const w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy;
+    const A=sd[o00+3]*w00+sd[o10+3]*w10+sd[o01+3]*w01+sd[o11+3]*w11;
+    if(A<=.5){dd[o+3]=0;continue;}
+    for(let c=0;c<3;c++)dd[o+c]=(sd[o00+c]*sd[o00+3]*w00+sd[o10+c]*sd[o10+3]*w10+sd[o01+c]*sd[o01+3]*w01+sd[o11+c]*sd[o11+3]*w11)/A;
+    dd[o+3]=A;
+  }}
+  mctx.putImageData(dst,x0,y0);
+  const b=a.box,bx=[x0/DPR-1,y0/DPR-1,x1/DPR+1,y1/DPR+1];
+  a.box=b?[Math.min(b[0],bx[0]),Math.min(b[1],bx[1]),Math.max(b[2],bx[2]),Math.max(b[3],bx[3])]:bx;
+  if(sel)enforceSel(bx);
+}
 /* the eraser draws a mask on the live canvas; the layer shows the committed pixels minus that mask at the chosen opacity */
 function eraseSync(bx){
   if(!bx)return;
@@ -1592,6 +1651,7 @@ function end(e){
   if(!act||e.pointerId!==act.id)return;
   const a=act;act=null;
   try{stage.releasePointerCapture(e.pointerId);}catch(_){}
+  if(a.liq){clearInterval(a.lqT);if(a.box)commitPatch(a.box);return;}
   if(a.tf){tfRender(true);return;}
   if(a.pick){loupe.hidden=true;selectBrush(lastDrawBrush);return;}
   if(a.selTool){endSelTool(a,e);return;}
@@ -1661,7 +1721,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='112';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='113';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -2922,7 +2982,7 @@ if('serviceWorker' in navigator){
 const T=$('#ibTop'),B=$('#ibBot'),CTL=$('#ibCtl'),SZ=$('#ibSize'),OP=$('#ibOp');
 let ibPrev=null,ibBusy=0,ibFilt='all';
 const byId=id=>BR.find(b=>b.id===id);
-const special=b=>!!(b.erase||b.sel||b.shape||b.pick||b.clone);
+const special=b=>!!(b.erase||b.sel||b.shape||b.pick||b.clone||b.liq);
 const press=(el,v)=>{if(el.getAttribute('aria-pressed')!==String(v))el.setAttribute('aria-pressed',v?'true':'false');};
 function toggleTool(match,id){
   if(match(cur))selectBrush(ibPrev&&!special(ibPrev)?ibPrev:(byId('pencil')||BR[0]));
@@ -3012,6 +3072,7 @@ const TOOLS=[
  ['טשטוש',I('<path d="M12 3s6 6.500 6 11a6 6 0 01-12 0c0-4.500 6-11 6-11z"/>'),pick('blur'),b=>b.id==='blur'],
  ['מריחה',I('<path d="M5 19c0-3 2-4 4-4 1.500 0 2.500 1 2.500 2.500C11.500 19 9 20 5 19z"/><path d="M11 15l6-8c1-1.500 3-.5 2.500 1L14 16"/>'),pick('smudge'),b=>!!b.smudge],
  ['מיכל צבע',I('<path d="M12 3l8 8-8 8-8-8z"/><path d="M4 11h16M21 15c0 1.500-1 2.500-1 2.500s-1-1-1-2.500a1 1 0 012 0z"/>'),pick('fill'),b=>b.id==='fill'],
+ ['עט ממס',I('<path d="M4 14c3-6 5 4 8-2s5 4 8-2"/><path d="M4 19c3-6 5 4 8-2s5 4 8-2"/>'),pick('liquify'),b=>!!b.liq],
  ['עט מיוחד',I('<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M17 3l1-1M21 7l1-1M20 2v2M22 4h-2"/>'),null],
  ['טקסט',I('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'),null],
  ['וקטור',I('<path d="M5 3l14 9-6 1.500L10 20z"/>'),null],
@@ -3147,6 +3208,7 @@ $('#imgSX').addEventListener('click',()=>{IS.hidden=true;});
 IS.addEventListener('click',e=>{if(e.target===IS)IS.hidden=true;});
 $('#rfWeb').addEventListener('click',isOpenSheet);
 $('#webBtn2').addEventListener('click',isOpenSheet);
+
 // restore the last reference image
 (async()=>{try{const bl=await idbGet('ref:img');if(!bl)return;let pos=null;try{pos=JSON.parse(localStorage.getItem('refPos')||'null');}catch(_){}
   if(pos)rwPlace(pos.x,pos.y,pos.w,pos.h);else rwDefault();
