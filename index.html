@@ -162,6 +162,8 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
 .rflist.imgres.one button{aspect-ratio:auto;border-radius:10px}.rflist.imgres.one img{height:auto;max-height:60vh;object-fit:contain;background:var(--bg)}
 .imgsz{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.imgsz .btn{min-width:40px;padding:4px 10px}
 #imgS .card{width:min(560px,100%)}#imgDet img{max-height:42vh;width:100%}#imgDet.busy{opacity:.55;pointer-events:none}
+.lschip{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 62px);left:8px;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;font-size:12px}
+.lschip button{border:0;background:transparent;color:inherit;font-size:14px;min-width:28px;min-height:28px;cursor:pointer}
 .lqbar{position:fixed;z-index:9;top:calc(var(--ibt,60px) + 8px);left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px}
 .lqbar button{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:48px;padding:4px 2px;font:500 10px var(--f-ui,inherit);background:transparent;color:var(--fg);border:1px solid transparent;border-radius:8px;cursor:pointer}
 .lqbar button[aria-pressed=true]{background:var(--accent,#3a7);color:#fff}
@@ -416,6 +418,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       </div>
     </div>
   </div>
+  <div class="lschip" id="lsChip" hidden><span id="lsTxt"></span><button type="button" id="lsX" aria-label="כבה צבע מהשכבה">✕</button></div>
   <div class="lqbar" id="lqBar" hidden role="group" aria-label="מצב עט ממס"></div>
   <div class="sheet" id="ibTools" hidden>
     <div class="card" role="dialog" aria-label="כלים">
@@ -453,6 +456,7 @@ body.ib .vpanel,body.ib .pill{bottom:calc(var(--ibb,0px) + 10px)}
       <button class="btn" id="lAdd">+ שכבה</button>
       <button class="btn" id="lDup">שכפל</button>
       <button class="btn" id="lMerge">מזג למטה</button>
+      <button class="btn" id="lSample">דגום צבעים</button>
       <button class="btn" id="lUp" aria-label="הזז שכבה למעלה">▲</button>
       <button class="btn" id="lDown" aria-label="הזז שכבה למטה">▼</button>
       <button class="btn" id="lClip" aria-pressed="false" title="הצג את השכבה רק איפה שיש צבע בשכבה שמתחתיה">חתוך לשכבה שמתחת</button>
@@ -1186,6 +1190,7 @@ document.querySelectorAll('.dsec,.dsub').forEach(d=>{
   d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(_){}});
 });
 let sel=null,selUrl='',selMode='new',polyPts=[];const sbar=$('#sbar'),sTxt=$('#sTxt');
+const SMP={on:false,src:null,w:0,h:0,name:''};
 const LQ={mode:'push',orig:null,origL:null,dx:null,dy:null,w:0,h:0};
 let framing=null,lastDrawBrush=BR[0],cloneSrc=null,cloneOff=null,cloneArm=false;
 const pill=$('#pill'),pillTxt=$('#pillTxt'),pillBtn=$('#pillBtn'),cmark=$('#cmark'),loupe=$('#loupe');
@@ -1575,7 +1580,9 @@ stage.addEventListener('pointermove',e=>{
     let [x,y]=pos(ev);if(RUL.act)[x,y]=rulProj(x,y);const dt=Math.max(1,ev.timeStamp-act.t),sp=Math.hypot(x-act.x,y-act.y)/dt;
     act.v=act.v*.7+sp*.3;act.pr=pressure(ev,act);act.stroke.add(x,y,act.pr);act.x=x;act.y=y;act.t=ev.timeStamp;
     if(act.b.clone&&cloneOff)moveMark(x+cloneOff[0],y+cloneOff[1]);
+    if(SMP.on&&smpOk(act.b,act)){const r=st.size*.8+8,b=act.smb;act.smb=b?[Math.min(b[0],x-r),Math.min(b[1],y-r),Math.max(b[2],x+r),Math.max(b[3],y+r)]:[x-r,y-r,x+r,y+r];}
   }
+  if(act.smb){smpRecolor(act.b.layered?lctx:mctx,act.smb);act.smb=null;}
   if(act.b.erase)eraseSync(act.stroke.takeBox());
   else if(sel&&!act.b.layered)enforceSel(act.stroke.takeBox()); // keeps the paint inside the selection while drawing
 });
@@ -1636,6 +1643,41 @@ function lqStep(cx,cy,mx,my){
   a.box=b?[Math.min(b[0],bx[0]),Math.min(b[1],bx[1]),Math.max(b[2],bx[2]),Math.max(b[3],bx[3])]:bx;
   if(sel)enforceSel(bx);
 }
+/* ---------- colour from a sampled layer (דגום צבעים) ---------- */
+const smpOk=(b,a)=>!!(b&&!(b.erase||b.sel||b.shape||b.pick||b.clone||b.liq||b.smudge||b.fx==='blur')&&!(a&&a.clr));
+function smpSet(on,name){SMP.on=on;if(name!==undefined)SMP.name=name;if(!on)SMP.src=null;$('#lsChip').hidden=!on;$('#lsTxt').textContent='צבע מהשכבה: '+SMP.name;}
+function smpPx(box){const x=Math.max(0,Math.floor(box[0]*DPR)),y=Math.max(0,Math.floor(box[1]*DPR)),x1=Math.min(main.width,Math.ceil(box[2]*DPR)),y1=Math.min(main.height,Math.ceil(box[3]*DPR));return {x,y,w:x1-x,h:y1-y};}
+function smpRecolor(ctx,box){
+  if(!SMP.src||SMP.w!==main.width||SMP.h!==main.height){if(SMP.on&&SMP.src)smpSet(false);return;}
+  const r=smpPx(box);if(r.w<=0||r.h<=0)return;
+  const img=ctx.getImageData(r.x,r.y,r.w,r.h),d=img.data,S=SMP.src,SW=SMP.w,SH=SMP.h,A=Math.max(6,st.size*DPR*.35);
+  for(let j=0;j<r.h;j++){const py=r.y+j;for(let i=0;i<r.w;i++){const o=(j*r.w+i)*4;if(!d[o+3])continue;const px=r.x+i;
+    let sx=Math.round(px+(Math.sin(px*.011+py*.017)+Math.sin(px*.023-py*.009+1.7))*.5*A),sy=Math.round(py+(Math.sin(px*.015-py*.013+.6)+Math.sin(px*.008+py*.026+2.4))*.5*A);
+    sx=sx<0?0:sx>=SW?SW-1:sx;sy=sy<0?0:sy>=SH?SH-1:sy;const q=(sy*SW+sx)*4;d[o]=S[q];d[o+1]=S[q+1];d[o+2]=S[q+2];}}
+  ctx.putImageData(img,r.x,r.y);
+}
+// one soft distortion of the finished stroke's edges, then the colours are laid in
+function smpFinish(box){
+  const Aw=Math.max(2,Math.min(12,st.size*DPR*.08)),m=Aw/DPR+2,bx=[Math.max(0,box[0]-m),Math.max(0,box[1]-m),Math.min(W,box[2]+m),Math.min(H,box[3]+m)];
+  const r=smpPx(bx);if(r.w<4||r.h<4)return box;
+  const src=mctx.getImageData(r.x,r.y,r.w,r.h),s=src.data,out=new ImageData(new Uint8ClampedArray(s.length),r.w,r.h),o=out.data,w=r.w,h=r.h;
+  for(let j=0;j<h;j++){const py=r.y+j;for(let i=0;i<w;i++){const px=r.x+i;
+    let sx=i+(Math.sin(px*.05+py*.031)+Math.sin(px*.021-py*.047+2.1)+.5*Math.sin(px*.09+py*.07+.5))*Aw*.4,sy=j+(Math.sin(px*.037-py*.049+.9)+Math.sin(px*.026+py*.019+3.3)+.5*Math.sin(px*.08-py*.06+1.2))*Aw*.4;
+    sx=Math.min(w-1.001,Math.max(0,sx));sy=Math.min(h-1.001,Math.max(0,sy));
+    const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,a=(iy*w+ix)*4,b=a+4,c=a+w*4,e=c+4,w1=(1-fx)*(1-fy),w2=fx*(1-fy),w3=(1-fx)*fy,w4=fx*fy;
+    const A=s[a+3]*w1+s[b+3]*w2+s[c+3]*w3+s[e+3]*w4,q=(j*w+i)*4;if(A<.5)continue;
+    for(let k=0;k<3;k++)o[q+k]=(s[a+k]*s[a+3]*w1+s[b+k]*s[b+3]*w2+s[c+k]*s[c+3]*w3+s[e+k]*s[e+3]*w4)/A;o[q+3]=A;}}
+  mctx.putImageData(out,r.x,r.y);smpRecolor(mctx,bx);return bx;
+}
+$('#lsX').addEventListener('click',()=>smpSet(false));
+$('#lSample').addEventListener('click',()=>{
+  const L=active,c=document.createElement('canvas');c.width=main.width;c.height=main.height;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.globalAlpha=L.opacity;x.drawImage(L.cv,0,0);
+  const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const y=c2.getContext('2d');try{y.filter='blur('+Math.max(1,Math.round(DPR*1.5))+'px)';}catch(_){}y.drawImage(c,0,0);
+  SMP.src=y.getImageData(0,0,c.width,c.height).data;SMP.w=c.width;SMP.h=c.height;
+  L.visible=false;styleLayer(L);const nm=L.name;newLayer_();smpSet(true,nm);renderLayersUI();scheduleSave();
+  layerMsg('הצבעים נדגמו משכבה "'+nm+'". השכבה הוסתרה ונוצרה שכבה חדשה מעליה.');
+});
 /* the eraser draws a mask on the live canvas; the layer shows the committed pixels minus that mask at the chosen opacity */
 function eraseSync(bx){
   if(!bx)return;
@@ -1685,6 +1727,7 @@ function end(e){
     if(fp>.2)blurInto(mctx,live,fp*DPR);else mctx.drawImage(live,0,0);
     mctx.restore();lctx.clearRect(0,0,W,H);live.style.filter='';liveMask(false);
   }
+  if(SMP.on&&smpOk(a.b,a)&&box)box=smpFinish(box);
   commitPatch(box);
 }
 stage.addEventListener('pointerup',end);
@@ -1732,7 +1775,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='114';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='115';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
