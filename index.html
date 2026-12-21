@@ -1651,22 +1651,31 @@ function smpRecolor(ctx,box){
   if(!SMP.src||SMP.w!==main.width||SMP.h!==main.height){if(SMP.on&&SMP.src)smpSet(false);return;}
   const r=smpPx(box);if(r.w<=0||r.h<=0)return;
   const img=ctx.getImageData(r.x,r.y,r.w,r.h),d=img.data,S=SMP.src,SW=SMP.w,SH=SMP.h,A=Math.max(6,st.size*DPR*.35);
-  for(let j=0;j<r.h;j++){const py=r.y+j;for(let i=0;i<r.w;i++){const o=(j*r.w+i)*4;if(!d[o+3])continue;const px=r.x+i;
+  const old=ctx===mctx?sctx.getImageData(r.x,r.y,r.w,r.h).data:null; // only what the current stroke painted is coloured, earlier strokes stay as they are
+  for(let j=0;j<r.h;j++){const py=r.y+j;for(let i=0;i<r.w;i++){const o=(j*r.w+i)*4;if(!d[o+3])continue;
+    if(old&&old[o]===d[o]&&old[o+1]===d[o+1]&&old[o+2]===d[o+2]&&old[o+3]===d[o+3])continue;
+    const px=r.x+i;
     let sx=Math.round(px+(Math.sin(px*.011+py*.017)+Math.sin(px*.023-py*.009+1.7))*.5*A),sy=Math.round(py+(Math.sin(px*.015-py*.013+.6)+Math.sin(px*.008+py*.026+2.4))*.5*A);
     sx=sx<0?0:sx>=SW?SW-1:sx;sy=sy<0?0:sy>=SH?SH-1:sy;const q=(sy*SW+sx)*4;d[o]=S[q];d[o+1]=S[q+1];d[o+2]=S[q+2];}}
   ctx.putImageData(img,r.x,r.y);
 }
-// one soft distortion of the finished stroke's edges, then the colours are laid in
+// one soft distortion of the NEW stroke's edges only (earlier strokes are left exactly as they were), then the colours are laid in
 function smpFinish(box){
   const Aw=Math.max(2,Math.min(12,st.size*DPR*.08)),m=Aw/DPR+2,bx=[Math.max(0,box[0]-m),Math.max(0,box[1]-m),Math.min(W,box[2]+m),Math.min(H,box[3]+m)];
   const r=smpPx(bx);if(r.w<4||r.h<4)return box;
-  const src=mctx.getImageData(r.x,r.y,r.w,r.h),s=src.data,out=new ImageData(new Uint8ClampedArray(s.length),r.w,r.h),o=out.data,w=r.w,h=r.h;
+  const aft=mctx.getImageData(r.x,r.y,r.w,r.h),bef=sctx.getImageData(r.x,r.y,r.w,r.h),s=new Uint8ClampedArray(aft.data),bd=bef.data,w=r.w,h=r.h;
+  const base=new Uint8ClampedArray(bd);
+  for(let q=0;q<s.length;q+=4){if(s[q]===bd[q]&&s[q+1]===bd[q+1]&&s[q+2]===bd[q+2]&&s[q+3]===bd[q+3]){s[q]=s[q+1]=s[q+2]=s[q+3]=0;}else{base[q]=base[q+1]=base[q+2]=base[q+3]=0;}}
+  const out=new ImageData(base,w,h),o=out.data;
   for(let j=0;j<h;j++){const py=r.y+j;for(let i=0;i<w;i++){const px=r.x+i;
     let sx=i+(Math.sin(px*.05+py*.031)+Math.sin(px*.021-py*.047+2.1)+.5*Math.sin(px*.09+py*.07+.5))*Aw*.4,sy=j+(Math.sin(px*.037-py*.049+.9)+Math.sin(px*.026+py*.019+3.3)+.5*Math.sin(px*.08-py*.06+1.2))*Aw*.4;
     sx=Math.min(w-1.001,Math.max(0,sx));sy=Math.min(h-1.001,Math.max(0,sy));
     const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,a=(iy*w+ix)*4,b=a+4,c=a+w*4,e=c+4,w1=(1-fx)*(1-fy),w2=fx*(1-fy),w3=(1-fx)*fy,w4=fx*fy;
     const A=s[a+3]*w1+s[b+3]*w2+s[c+3]*w3+s[e+3]*w4,q=(j*w+i)*4;if(A<.5)continue;
-    for(let k=0;k<3;k++)o[q+k]=(s[a+k]*s[a+3]*w1+s[b+k]*s[b+3]*w2+s[c+k]*s[c+3]*w3+s[e+k]*s[e+3]*w4)/A;o[q+3]=A;}}
+    const sr=(s[a]*s[a+3]*w1+s[b]*s[b+3]*w2+s[c]*s[c+3]*w3+s[e]*s[e+3]*w4)/A,sg=(s[a+1]*s[a+3]*w1+s[b+1]*s[b+3]*w2+s[c+1]*s[c+3]*w3+s[e+1]*s[e+3]*w4)/A,sb=(s[a+2]*s[a+3]*w1+s[b+2]*s[b+3]*w2+s[c+2]*s[c+3]*w3+s[e+2]*s[e+3]*w4)/A;
+    // new stroke pixel over whatever untouched paint is already there
+    const ba=o[q+3]/255,sa=A/255,ra=sa+ba*(1-sa);
+    o[q]=(sr*sa+o[q]*ba*(1-sa))/ra;o[q+1]=(sg*sa+o[q+1]*ba*(1-sa))/ra;o[q+2]=(sb*sa+o[q+2]*ba*(1-sa))/ra;o[q+3]=ra*255;}}
   mctx.putImageData(out,r.x,r.y);smpRecolor(mctx,bx);return bx;
 }
 $('#lsX').addEventListener('click',()=>smpSet(false));
@@ -1775,7 +1784,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='115';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='116';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
