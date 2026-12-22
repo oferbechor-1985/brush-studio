@@ -1190,7 +1190,7 @@ document.querySelectorAll('.dsec,.dsub').forEach(d=>{
   d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(_){}});
 });
 let sel=null,selUrl='',selMode='new',polyPts=[];const sbar=$('#sbar'),sTxt=$('#sTxt');
-const SMP={ph:[0,0,0,0,0,0,0,0],sh:[0,0],on:false,src:null,w:0,h:0,name:''};
+const SMP={layer:null,ph:[0,0,0,0,0,0,0,0],sh:[0,0],on:false,src:null,w:0,h:0,name:''};
 const LQ={mode:'push',orig:null,origL:null,dx:null,dy:null,w:0,h:0};
 let framing=null,lastDrawBrush=BR[0],cloneSrc=null,cloneOff=null,cloneArm=false;
 const pill=$('#pill'),pillTxt=$('#pillTxt'),pillBtn=$('#pillBtn'),cmark=$('#cmark'),loupe=$('#loupe');
@@ -1644,7 +1644,7 @@ function lqStep(cx,cy,mx,my){
   if(sel)enforceSel(bx);
 }
 /* ---------- colour from a sampled layer (דגום צבעים) ---------- */
-const smpOk=(b,a)=>!!(b&&!(b.erase||b.sel||b.shape||b.pick||b.clone||b.liq||b.smudge||b.fx==='blur')&&!(a&&a.clr));
+const smpOk=(b,a)=>!!(SMP.on&&active===SMP.layer&&b&&!(b.erase||b.sel||b.shape||b.pick||b.clone||b.liq||b.smudge||b.fx==='blur')&&!(a&&a.clr));
 function smpSet(on,name){SMP.on=on;if(name!==undefined)SMP.name=name;if(!on)SMP.src=null;$('#lsChip').hidden=!on;$('#lsTxt').textContent='צבע מהשכבה: '+SMP.name;}
 function smpPx(box){const x=Math.max(0,Math.floor(box[0]*DPR)),y=Math.max(0,Math.floor(box[1]*DPR)),x1=Math.min(main.width,Math.ceil(box[2]*DPR)),y1=Math.min(main.height,Math.ceil(box[3]*DPR));return {x,y,w:x1-x,h:y1-y};}
 function smpNew(){for(let i=0;i<8;i++)SMP.ph[i]=Math.random()*6.283;const A=Math.max(6,st.size*DPR*.35)*3;SMP.sh=[(Math.random()*2-1)*A,(Math.random()*2-1)*A];}
@@ -1680,13 +1680,14 @@ function smpFinish(box){
   mctx.putImageData(out,r.x,r.y);smpRecolor(mctx,bx);return bx;
 }
 $('#lsX').addEventListener('click',()=>smpSet(false));
+setInterval(()=>{if(!SMP.on)return;if(!layers.includes(SMP.layer)){smpSet(false);return;}$('#lsChip').hidden=active!==SMP.layer;},200);
 $('#lSample').addEventListener('click',()=>{
   const L=active,c=document.createElement('canvas');c.width=main.width;c.height=main.height;const x=c.getContext('2d');
   x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.globalAlpha=L.opacity;x.drawImage(L.cv,0,0);
   const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const y=c2.getContext('2d');try{y.filter='blur('+Math.max(1,Math.round(DPR*1.5))+'px)';}catch(_){}y.drawImage(c,0,0);
   SMP.src=y.getImageData(0,0,c.width,c.height).data;SMP.w=c.width;SMP.h=c.height;
-  L.visible=false;styleLayer(L);const nm=L.name;newLayer_();smpSet(true,nm);renderLayersUI();scheduleSave();
-  layerMsg('הצבעים נדגמו משכבה "'+nm+'". השכבה הוסתרה ונוצרה שכבה חדשה מעליה.');
+  L.visible=false;styleLayer(L);const nm=L.name;newLayer_();SMP.layer=active;smpSet(true,nm);renderLayersUI();scheduleSave();
+  layerMsg('הצבעים נדגמו משכבה "'+nm+'". השכבה הוסתרה ונוצרה שכבה חדשה מעליה, והמברשת הזו פועלת רק בה.');
 });
 /* the eraser draws a mask on the live canvas; the layer shows the committed pixels minus that mask at the chosen opacity */
 function eraseSync(bx){
@@ -1785,7 +1786,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='117';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='118';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
