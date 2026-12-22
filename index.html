@@ -1190,7 +1190,7 @@ document.querySelectorAll('.dsec,.dsub').forEach(d=>{
   d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(_){}});
 });
 let sel=null,selUrl='',selMode='new',polyPts=[];const sbar=$('#sbar'),sTxt=$('#sTxt');
-const SMP={on:false,src:null,w:0,h:0,name:''};
+const SMP={ph:[0,0,0,0,0,0,0,0],sh:[0,0],on:false,src:null,w:0,h:0,name:''};
 const LQ={mode:'push',orig:null,origL:null,dx:null,dy:null,w:0,h:0};
 let framing=null,lastDrawBrush=BR[0],cloneSrc=null,cloneOff=null,cloneArm=false;
 const pill=$('#pill'),pillTxt=$('#pillTxt'),pillBtn=$('#pillBtn'),cmark=$('#cmark'),loupe=$('#loupe');
@@ -1580,7 +1580,7 @@ stage.addEventListener('pointermove',e=>{
     let [x,y]=pos(ev);if(RUL.act)[x,y]=rulProj(x,y);const dt=Math.max(1,ev.timeStamp-act.t),sp=Math.hypot(x-act.x,y-act.y)/dt;
     act.v=act.v*.7+sp*.3;act.pr=pressure(ev,act);act.stroke.add(x,y,act.pr);act.x=x;act.y=y;act.t=ev.timeStamp;
     if(act.b.clone&&cloneOff)moveMark(x+cloneOff[0],y+cloneOff[1]);
-    if(SMP.on&&smpOk(act.b,act)){const r=st.size*.8+8,b=act.smb;act.smb=b?[Math.min(b[0],x-r),Math.min(b[1],y-r),Math.max(b[2],x+r),Math.max(b[3],y+r)]:[x-r,y-r,x+r,y+r];}
+    if(SMP.on&&smpOk(act.b,act)){if(!act.smi){act.smi=1;smpNew();}const r=st.size*.8+8,b=act.smb;act.smb=b?[Math.min(b[0],x-r),Math.min(b[1],y-r),Math.max(b[2],x+r),Math.max(b[3],y+r)]:[x-r,y-r,x+r,y+r];}
   }
   if(act.smb){smpRecolor(act.b.layered?lctx:mctx,act.smb);act.smb=null;}
   if(act.b.erase)eraseSync(act.stroke.takeBox());
@@ -1647,6 +1647,7 @@ function lqStep(cx,cy,mx,my){
 const smpOk=(b,a)=>!!(b&&!(b.erase||b.sel||b.shape||b.pick||b.clone||b.liq||b.smudge||b.fx==='blur')&&!(a&&a.clr));
 function smpSet(on,name){SMP.on=on;if(name!==undefined)SMP.name=name;if(!on)SMP.src=null;$('#lsChip').hidden=!on;$('#lsTxt').textContent='צבע מהשכבה: '+SMP.name;}
 function smpPx(box){const x=Math.max(0,Math.floor(box[0]*DPR)),y=Math.max(0,Math.floor(box[1]*DPR)),x1=Math.min(main.width,Math.ceil(box[2]*DPR)),y1=Math.min(main.height,Math.ceil(box[3]*DPR));return {x,y,w:x1-x,h:y1-y};}
+function smpNew(){for(let i=0;i<8;i++)SMP.ph[i]=Math.random()*6.283;const A=Math.max(6,st.size*DPR*.35)*3;SMP.sh=[(Math.random()*2-1)*A,(Math.random()*2-1)*A];}
 function smpRecolor(ctx,box){
   if(!SMP.src||SMP.w!==main.width||SMP.h!==main.height){if(SMP.on&&SMP.src)smpSet(false);return;}
   const r=smpPx(box);if(r.w<=0||r.h<=0)return;
@@ -1655,7 +1656,7 @@ function smpRecolor(ctx,box){
   for(let j=0;j<r.h;j++){const py=r.y+j;for(let i=0;i<r.w;i++){const o=(j*r.w+i)*4;if(!d[o+3])continue;
     if(old&&old[o]===d[o]&&old[o+1]===d[o+1]&&old[o+2]===d[o+2]&&old[o+3]===d[o+3])continue;
     const px=r.x+i;
-    let sx=Math.round(px+(Math.sin(px*.011+py*.017)+Math.sin(px*.023-py*.009+1.7))*.5*A),sy=Math.round(py+(Math.sin(px*.015-py*.013+.6)+Math.sin(px*.008+py*.026+2.4))*.5*A);
+    const P=SMP.ph;let sx=Math.round(px+SMP.sh[0]+(Math.sin(px*.011+py*.017+P[0])+Math.sin(px*.023-py*.009+P[1]))*.5*A),sy=Math.round(py+SMP.sh[1]+(Math.sin(px*.015-py*.013+P[2])+Math.sin(px*.008+py*.026+P[3]))*.5*A);
     sx=sx<0?0:sx>=SW?SW-1:sx;sy=sy<0?0:sy>=SH?SH-1:sy;const q=(sy*SW+sx)*4;d[o]=S[q];d[o+1]=S[q+1];d[o+2]=S[q+2];}}
   ctx.putImageData(img,r.x,r.y);
 }
@@ -1666,9 +1667,9 @@ function smpFinish(box){
   const aft=mctx.getImageData(r.x,r.y,r.w,r.h),bef=sctx.getImageData(r.x,r.y,r.w,r.h),s=new Uint8ClampedArray(aft.data),bd=bef.data,w=r.w,h=r.h;
   const base=new Uint8ClampedArray(bd);
   for(let q=0;q<s.length;q+=4){if(s[q]===bd[q]&&s[q+1]===bd[q+1]&&s[q+2]===bd[q+2]&&s[q+3]===bd[q+3]){s[q]=s[q+1]=s[q+2]=s[q+3]=0;}else{base[q]=base[q+1]=base[q+2]=base[q+3]=0;}}
-  const out=new ImageData(base,w,h),o=out.data;
+  const out=new ImageData(base,w,h),o=out.data,P=SMP.ph;
   for(let j=0;j<h;j++){const py=r.y+j;for(let i=0;i<w;i++){const px=r.x+i;
-    let sx=i+(Math.sin(px*.05+py*.031)+Math.sin(px*.021-py*.047+2.1)+.5*Math.sin(px*.09+py*.07+.5))*Aw*.4,sy=j+(Math.sin(px*.037-py*.049+.9)+Math.sin(px*.026+py*.019+3.3)+.5*Math.sin(px*.08-py*.06+1.2))*Aw*.4;
+    let sx=i+(Math.sin(px*.05+py*.031+P[4])+Math.sin(px*.021-py*.047+P[5])+.5*Math.sin(px*.09+py*.07+P[4]))*Aw*.4,sy=j+(Math.sin(px*.037-py*.049+P[6])+Math.sin(px*.026+py*.019+P[7])+.5*Math.sin(px*.08-py*.06+P[6]))*Aw*.4;
     sx=Math.min(w-1.001,Math.max(0,sx));sy=Math.min(h-1.001,Math.max(0,sy));
     const ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,a=(iy*w+ix)*4,b=a+4,c=a+w*4,e=c+4,w1=(1-fx)*(1-fy),w2=fx*(1-fy),w3=(1-fx)*fy,w4=fx*fy;
     const A=s[a+3]*w1+s[b+3]*w2+s[c+3]*w3+s[e+3]*w4,q=(j*w+i)*4;if(A<.5)continue;
@@ -1736,7 +1737,7 @@ function end(e){
     if(fp>.2)blurInto(mctx,live,fp*DPR);else mctx.drawImage(live,0,0);
     mctx.restore();lctx.clearRect(0,0,W,H);live.style.filter='';liveMask(false);
   }
-  if(SMP.on&&smpOk(a.b,a)&&box)box=smpFinish(box);
+  if(SMP.on&&smpOk(a.b,a)&&box){if(!a.smi)smpNew();box=smpFinish(box);}
   commitPatch(box);
 }
 stage.addEventListener('pointerup',end);
@@ -1784,7 +1785,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='116';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='117';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
