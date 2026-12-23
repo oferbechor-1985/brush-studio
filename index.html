@@ -1719,7 +1719,8 @@ function end(e){
     if(SMP.on&&smpOk(a.b,a)&&box){if(!a.smi){a.smi=1;smpNew();}smpRecolor(lctx,[Math.max(0,box[0]-2),Math.max(0,box[1]-2),Math.min(W,box[2]+2),Math.min(H,box[3]+2)]);} // the stroke alone is coloured, before it meets the paint under it
     mctx.save();mctx.setTransform(1,0,0,1,0,0);mctx.globalAlpha=st.opacity*(a.b.alpha||1);mctx.globalCompositeOperation=a.clr?'destination-out':(a.b.cb||'source-over');
     if(a.b.soften)softenLive(box,a.stroke.s.size*(a.b.mul||1));
-    if(fp>.2)blurInto(mctx,live,fp*DPR);else mctx.drawImage(live,0,0);
+    if(fp>.2&&SMP.on&&smpOk(a.b,a)&&box){const t=document.createElement('canvas');t.width=live.width;t.height=live.height;const tc=t.getContext('2d');blurInto(tc,live,fp*DPR);smpRecolor(tc,box);mctx.drawImage(t,0,0);} // softness blurs only the edge: the colours are laid in after the blur, so the middle stays sharp
+    else if(fp>.2)blurInto(mctx,live,fp*DPR);else mctx.drawImage(live,0,0);
     mctx.restore();lctx.clearRect(0,0,W,H);live.style.filter='';liveMask(false);
   }
   if(SMP.on&&smpOk(a.b,a)&&box&&!a.b.layered){if(!a.smi)smpNew();box=smpFinish(box);}
@@ -1770,7 +1771,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='120';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='121';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
