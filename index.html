@@ -966,7 +966,7 @@ class Stroke{
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
       const dist=Math.hypot(x0+i+.5-cx,y0+j+.5-cy);if(dist>r)continue;const t=dist/r,wt=t<1-f?1:(1-t)/f,o=(j*w+i)*4;if(!d[o+3])continue;
       const q=rgb2hsl([d[o],d[o+1],d[o+2]]);let sa=q[1];
-      if(up){if(sa<.02)continue;sa+= (1-sa)*k*wt;}else sa*=1-k*wt;
+      if(up){if(sa<.02)continue;sa*=1+k*wt*.7;}else sa*=1-k*wt; // proportional to the colour already there: pale or grey patches change gently instead of jumping to strong colour
       const rgb=hsl2rgb(q[0],clamp(sa,0,1),q[2]);d[o]=rgb[0];d[o+1]=rgb[1];d[o+2]=rgb[2];}
     c.save();c.setTransform(1,0,0,1,0,0);c.putImageData(im,x0,y0);c.restore();
   }
@@ -1791,7 +1791,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='123';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='124';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
