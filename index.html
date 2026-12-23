@@ -1791,7 +1791,7 @@ $('#copy').addEventListener('click',async()=>{
 });
 
 /* ---------- view: zoom, pan, rotate ---------- */
-const APP_VERSION='122';$('#ver').textContent='גרסה '+APP_VERSION;
+const APP_VERSION='123';$('#ver').textContent='גרסה '+APP_VERSION;
 const world=$('#world'),vp=$('#vp'),angIn=$('#ang'),zm=$('#zm');
 let vz=1,vx=0,vy=0,va=0,hand=false;
 const MINZ=.2,MAXZ=6,RAD=Math.PI/180,LZ=Math.log(MAXZ/MINZ);
@@ -3324,7 +3324,9 @@ const pv=document.createElement('div');pv.id='fadePrev';pv.hidden=true;pv.setAtt
 const chip=document.createElement('div');chip.id='chipPrev';chip.hidden=true;chip.setAttribute('aria-hidden','true');chip.innerHTML='<div class="cpHalf" style="background:#fff"></div><div class="cpHalf" style="background:#15181c"></div><div class="fpDot"></div><span class="cpLab"></span>';document.body.appendChild(chip);
 const dot=pv.querySelector('.fpDot'),cdot=chip.querySelector('.fpDot'),lab=chip.querySelector('.cpLab');
 let held=0,tm=0,kind='';
-function paint(el,d,k,b){el.style.width=el.style.height=d+'px';el.style.background=st.clear?'#888':st.color;el.style.opacity=Math.max(.06,st.opacity);const bl=(fadePx(b)||0)*k;el.style.filter=bl>.2?'blur('+bl+'px)':'';}
+function paint(el,d,k,b){el.style.width=el.style.height=d+'px';const col=st.clear?'#888':st.color;el.style.opacity=Math.max(.06,st.opacity);const bl=(fadePx(b)||0)*k;el.style.filter=bl>.2?'blur('+bl+'px)':'';
+  // tools whose softness is a feathered edge (dodge, burn, sponge, blur, clone...) show the same feather: solid in the middle, fading from the hard edge outwards
+  if(!bl&&fadeOk(b)&&!b.layered&&!b.shape){const f=Math.min(.95,Math.max(0,(st.fade||0)/100));el.style.background=f>.01?'radial-gradient(circle,'+col+' 0,'+col+' '+Math.round((1-f)*100)+'%,transparent 100%)':col;}else el.style.background=col;}
 function showPrev(kd){
   const b=cur;if(!b)return;kind=kd||kind||'size';
   if(kind==='size'){
